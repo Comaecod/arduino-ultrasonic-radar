@@ -501,13 +501,13 @@
     const end = sweepAngle + halfW;
 
     // Convert our convention to canvas arc convention (canvas: 0=right, PI/2=down).
-    // canvasAngle = -ourAngle, and we draw anticlockwise from -end to -start.
+    // canvasAngle = -ourAngle, and we draw clockwise from -end to -start.
     const arcStart = -end;
     const arcEnd = -start;
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, gridR, arcStart, arcEnd, true);
+    ctx.arc(0, 0, gridR, arcStart, arcEnd, false);
     ctx.closePath();
 
     // Beam fill
