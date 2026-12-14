@@ -152,15 +152,9 @@ button:disabled {
   font-size: 11px;
   padding: 4px 6px;
   border-radius: 3px;
-  background: rgba(255, 0, 0, 0.2);
-  color: #ff6b6b;
-  border: 1px solid rgba(255, 0, 0, 0.3);
-}
-
-.status.connected {
   background: rgba(0, 255, 0, 0.2);
   color: #6bff6b;
-  border-color: rgba(0, 255, 0, 0.3);
+  border: 1px solid rgba(0, 255, 0, 0.3);
 }
 
 /* -------------------------------------------------------------------------- */

@@ -161,14 +161,11 @@
   function setSerialStatus(connected) {
     serialConnected = connected;
     if (elConnStatus) {
-      elConnStatus.textContent = connected ? 'Serial: connected' : 'Serial: disconnected';
-      elConnStatus.className = 'status' + (connected ? ' connected' : '');
+      elConnStatus.textContent = connected ? 'Arduino: connected' : 'Arduino: disconnected';
+      elConnStatus.className = 'status';
     }
-    if (connected) {
-      setMode('arduino');
-    } else {
-      setMode('demo');
-    }
+    elSerialInfo.textContent = connected ? serialPortName : '—';
+    setMode(connected ? 'arduino' : 'demo');
   }
 
   function setMode(newMode) {
@@ -185,14 +182,21 @@
       panel.classList.add('mode-arduino');
       badge.textContent = 'Arduino Mode';
       badge.className = 'mode-badge mode-badge-arduino';
-      if (btnConnect) btnConnect.classList.add('hidden');
+      if (btnConnect) {
+        btnConnect.classList.add('hidden');
+        btnConnect.textContent = 'Connected Arduino';
+      }
       if (btnSwitch) btnSwitch.classList.remove('hidden');
     } else {
       panel.classList.remove('mode-arduino');
       panel.classList.add('mode-demo');
       badge.textContent = 'Demo Mode';
       badge.className = 'mode-badge mode-badge-demo';
-      if (btnConnect) btnConnect.classList.remove('hidden');
+      if (btnConnect) {
+        btnConnect.classList.remove('hidden');
+        btnConnect.disabled = false;
+        btnConnect.textContent = 'Connect to Arduino';
+      }
       if (btnSwitch) btnSwitch.classList.add('hidden');
     }
   }
@@ -262,7 +266,7 @@
       setMode('demo');
       serialConnected = false;
       if (elConnStatus) {
-        elConnStatus.textContent = 'Serial: disconnected';
+        elConnStatus.textContent = 'Arduino: disconnected';
         elConnStatus.className = 'status';
       }
       elSerialInfo.textContent = '—';
