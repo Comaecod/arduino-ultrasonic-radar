@@ -343,8 +343,8 @@
     // Scale cm -> pixels roughly (40 cm max maps to full radius)
     const scale = RADIUS / 40;
     const r = Math.min(distanceCm, 40) * scale;
-    const x = Math.sin(a) * r;
-    const y = -Math.cos(a) * r;
+    const x = Math.cos(a) * r;
+    const y = -Math.sin(a) * r;
     // Only keep blips within the upper semicircle
     if (y > 0 || Math.hypot(x, y) > RADIUS) return;
     const b = createBlip(x, y, { source: 'serial', distance: distanceCm });
