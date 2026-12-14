@@ -237,13 +237,18 @@
   if (btnConnect) {
     btnConnect.onclick = () => {
       if (mode === 'demo') {
+        // Switch to Arduino mode immediately (optimistic UI)
+        setMode('arduino');
         socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
-        btnConnect.textContent = serialConnected ? 'Connected' : 'Connecting…';
+        btnConnect.textContent = 'Connecting…';
         btnConnect.disabled = true;
         setTimeout(() => {
           btnConnect.disabled = false;
-          btnConnect.textContent = serialConnected ? 'Connected' : 'Connect to Arduino';
-        }, 1500);
+          if (!serialConnected) {
+            setMode('demo');
+            btnConnect.textContent = 'Connect to Arduino';
+          }
+        }, 2000);
       } else {
         // Already in Arduino mode — clicking connect reconnects
         socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
