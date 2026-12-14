@@ -48,14 +48,14 @@
   const resize = () => {
     W = canvas.width = innerWidth;
     H = canvas.height = innerHeight;
-    // Radar origin: bottom centre of the screen (semicircle sits on its diameter)
+    // Radar origin: centre of the viewport so the whole semicircle is centred
     cx = W / 2;
-    cy = H;
+    cy = H / 2;
   };
   resize();
   window.addEventListener('resize', resize);
 
-  // Camera: pan offset in world units. (0,0) = canvas bottom centre.
+  // Camera: pan offset in world units. (0,0) = canvas centre.
   let cam = { x: 0, y: 0 };
 
   const worldToScreen = (x, y) => ({
@@ -385,7 +385,7 @@
     // World-space radar radius
     const gridR = Math.min(W, H) * (params.radiusPct / 100);
 
-    // Move origin to bottom centre (camera-aware)
+    // Move origin to centre of viewport (camera-aware)
     ctx.save();
     ctx.translate(cx - cam.x, cy - cam.y);
 
@@ -394,18 +394,21 @@
     ctx.lineWidth = 1;
 
     // ---- Concentric semicircular grid rings (upper half only) ----
-    // Angles: PI (left) down through PI/2 (up) to 0 (right) => upper semicircle.
+    // Canvas: 0=right, PI/2=down, PI=left, 3PI/2=up.
+    // Clockwise from PI (left) through 3PI/2 (up) to 0 (right) => upper semicircle.
     const ringStart = Math.PI;
-    const ringEnd = 0; // arc goes clockwise from PI to 0 via PI/2
+    const ringEnd = 0;
 
     for (let frac = 0.25; frac <= 1; frac += 0.25) {
       ctx.beginPath();
-      ctx.arc(0, 0, gridR * frac, ringStart, ringEnd, true); // anticlockwise => upper half
+      ctx.arc(0, 0, gridR * frac, ringStart, ringEnd, false); // clockwise => upper half
       ctx.stroke();
     }
 
     // ---- Radial reference lines every 30° within the semicircle ----
-    for (let a = 0; a <= Math.PI; a += Math.PI / 6) {
+    // Radar convention: 0=up, PI/2=right, PI=down, 3PI/2=left.
+    // -PI/2 (left) -> 0 (up) -> PI/2 (right) => upper semicircle.
+    for (let a = -Math.PI / 2; a <= Math.PI / 2; a += Math.PI / 6) {
       const sx = Math.sin(a) * gridR;
       const sy = -Math.cos(a) * gridR;
       ctx.beginPath();
@@ -416,7 +419,7 @@
 
     // ---- Outer rim (semicircle arc) ----
     ctx.beginPath();
-    ctx.arc(0, 0, gridR, ringStart, ringEnd, true);
+    ctx.arc(0, 0, gridR, ringStart, ringEnd, false); // clockwise => upper half
     ctx.strokeStyle = `hsla(${params.baseHue}, 100%, 70%, 0.35)`;
     ctx.lineWidth = 2;
     ctx.stroke();
