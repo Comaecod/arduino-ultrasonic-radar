@@ -337,8 +337,8 @@
   function insertSerialBlip(deg, distanceCm) {
     // Clamp to the servo range
     const aDeg = Math.min(Math.max(deg, 0), 180);
-    // Convert Arduino angle to JS convention: PI/2 - arduinoRad
-    const a = Math.PI / 2 - (aDeg * Math.PI) / 180;
+    // Convert Arduino angle to JS convention: same convention, direct conversion
+    const a = (aDeg * Math.PI) / 180;
     const RADIUS = Math.min(W, H) * (params.radiusPct / 100);
     // Scale cm -> pixels roughly (40 cm max maps to full radius)
     const scale = RADIUS / 40;
