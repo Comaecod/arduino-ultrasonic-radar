@@ -97,6 +97,8 @@
   // --------------------------------------------------------------------------
   const params = {
     sweepSpeed: 0.9,        // rad/s (default ~ 90/1000)
+    angleStart: (15 * Math.PI) / 180,   // 15°  — Arduino servo lower limit (left end in PDE terms)
+    angleEnd: (165 * Math.PI) / 180,    // 165° — Arduino servo upper limit (right end in PDE terms)
     beamWidth: 0.3,         // rad  (~18°)
     glow: 20,
     radiusPct: 45,          // % of min(W,H)
@@ -111,7 +113,8 @@
   // 4. STATE
   // --------------------------------------------------------------------------
   let blips = [];        // detected blips { x, y, angle, distance, activeTimer, nextPing, source }
-  let sweepAngle = 0;    // radians, 0 = up, increases clockwise
+  let sweepAngle = params.angleStart; // radians, 0 = right, PI/2 = up, PI = left (PDE convention)
+  let sweepDir = 1;       // +1 sweeping toward angleEnd, -1 returning toward angleStart
   let autoSpawnAccum = 0;
 
   let serialConnected = false;
@@ -228,10 +231,11 @@
   // 8. BLIP HELPERS
   // --------------------------------------------------------------------------
 
-  // Convert a world (x,y) point into a radar polar angle (0 = up, clockwise).
+  // Convert a world (x,y) point into a radar polar angle.
+  // Convention (matches PDE/Processing): 0 = right, PI/2 = up, PI = left.
+  // World coords: y negative = up, x positive = right.
   function worldToAngle(x, y) {
-    // atan2(x, -y): x right, -y up => 0 is straight up, +PI/2 is right
-    let a = Math.atan2(x, -y);
+    let a = Math.atan2(-y, x);
     if (a < 0) a += 2 * Math.PI;
     return a;
   }
@@ -244,28 +248,24 @@
       angle: a,
       distance: opts.distance || 0,
       source: opts.source || 'manual',   // 'manual' | 'serial' | 'auto'
-      nextPing: 0,                       // absolute sweep angle when this blip pings
       activeTimer: 0,                    // seconds the blip stays bright after a ping
-      seeded: false,                     // has nextPing been scheduled?
+      pingedForward: false,              // has the forward sweep passed this blip?
+      pingedBackward: false,             // has the backward sweep passed this blip?
     };
   }
 
-  // Schedule the first ping for a blip so it flashes when the sweep reaches it.
+  // schedulePing is no longer used — oscillation pinging is handled in update()
   function schedulePing(b) {
-    const sweepMod = sweepAngle % (2 * Math.PI);
-    let delta = (b.angle - sweepMod + 2 * Math.PI) % (2 * Math.PI);
-    if (delta < 0.001) delta += 2 * Math.PI; // avoid pinging instantly
-    b.nextPing = sweepAngle + delta;
-    b.seeded = true;
+    // kept for reference; no longer called
   }
 
   function spawnRandomBlip() {
     const RADIUS = Math.min(W, H) * (params.radiusPct / 100);
     const r = Math.random() * RADIUS;
-    // Restrict angle to the upper semicircle: -PI/2 (left) -> 0 (up) -> PI/2 (right)
-    const a = -Math.PI / 2 + Math.random() * Math.PI;
-    const x = Math.sin(a) * r;
-    const y = -Math.cos(a) * r;
+    // Restrict angle to the sweep range (15° to 165°, upper semicircle)
+    const a = params.angleStart + Math.random() * (params.angleEnd - params.angleStart);
+    const x = Math.cos(a) * r;
+    const y = -Math.sin(a) * r;
     if (blips.length < params.maxBlips) {
       blips.push(createBlip(x, y, { source: 'auto' }));
     }
@@ -273,7 +273,7 @@
 
   // Insert a blip from live serial data. The Arduino angle is 0..180 degrees
   // where 0 = right, 90 = straight up, 180 = left (upper semicircle sweep).
-  // Our JS convention: 0 = up, PI/2 = right, -PI/2 = left.
+  // Our JS convention matches: 0 = right, PI/2 = up, PI = left.
   function insertSerialBlip(deg, distanceCm) {
     // Clamp to the servo range
     const aDeg = Math.min(Math.max(deg, 0), 180);
@@ -329,8 +329,16 @@
   // 9. UPDATE — advance sweep, auto-spawn, ping blips
   // --------------------------------------------------------------------------
   function update(dt) {
-    // Advance the sweep angle (continuous rotation)
-    sweepAngle += params.sweepSpeed * dt;
+    // Oscillating sweep between angleStart (15°) and angleEnd (165°)
+    sweepAngle += params.sweepSpeed * dt * sweepDir;
+
+    if (sweepDir === 1 && sweepAngle >= params.angleEnd) {
+      sweepAngle = params.angleEnd;
+      sweepDir = -1; // reached 165°, come back
+    } else if (sweepDir === -1 && sweepAngle <= params.angleStart) {
+      sweepAngle = params.angleStart;
+      sweepDir = 1;  // reached 15°, go out again
+    }
 
     // Auto-spawn simulated blips (only when not paused)
     if (!autoPaused && params.spawnRate > 0) {
@@ -343,17 +351,30 @@
 
     // Radar radius in world units (pixels) — used for seeding pings
     const RADIUS = Math.min(W, H) * (params.radiusPct / 100);
-    const sweepMod = sweepAngle % (2 * Math.PI);
 
     for (const b of blips) {
-      // Schedule first ping for new blips
-      if (!b.seeded) {
-        schedulePing(b);
-      }
       // Ping when the sweep reaches this blip's angle
-      if (sweepAngle >= b.nextPing) {
-        b.activeTimer = 0.5; // seconds of active glow
-        b.nextPing += 2 * Math.PI; // schedule next rotation
+      // For oscillation, check if sweep has passed the blip angle in current direction
+      if (sweepDir === 1) {
+        // Sweeping forward: ping when sweepAngle passes b.angle
+        if (!b.pingedForward && sweepAngle >= b.angle) {
+          b.activeTimer = 0.5;
+          b.pingedForward = true;
+        }
+        // Reset flag when sweep returns past the blip on the way back
+        if (b.pingedForward && sweepAngle < b.angle) {
+          b.pingedForward = false;
+        }
+      } else {
+        // Sweeping backward: ping when sweepAngle goes below b.angle
+        if (!b.pingedBackward && sweepAngle <= b.angle) {
+          b.activeTimer = 0.5;
+          b.pingedBackward = true;
+        }
+        // Reset flag when sweep goes forward past the blip again
+        if (b.pingedBackward && sweepAngle > b.angle) {
+          b.pingedBackward = false;
+        }
       }
       // Decay the active timer
       if (b.activeTimer > 0) {
@@ -364,7 +385,7 @@
 
     // Stat updates
     elBlipCount.textContent = blips.length;
-    const deg = ((sweepAngle % (2 * Math.PI)) * 180) / Math.PI;
+    const deg = (sweepAngle * 180) / Math.PI;
     elSweepDeg.textContent = Math.round(deg).toString();
   }
 
@@ -474,18 +495,19 @@
     }
 
     // ---- Draw sweep sector / beam (wedge around sweepAngle) ----
+    // Convention: 0 = right, PI/2 = up, PI = left (matches PDE/Processing).
     const halfW = params.beamWidth / 2;
     const start = sweepAngle - halfW;
     const end = sweepAngle + halfW;
 
-    // Convert our "0 = up, clockwise" convention to canvas arc convention
-    // (canvas: 0 = right, + = clockwise). Subtract PI/2 to rotate so 0 = up.
-    const arcStart = start - Math.PI / 2;
-    const arcEnd = end - Math.PI / 2;
+    // Convert our convention to canvas arc convention (canvas: 0=right, PI/2=down).
+    // canvasAngle = -ourAngle, and we draw anticlockwise from -end to -start.
+    const arcStart = -end;
+    const arcEnd = -start;
 
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, gridR, arcStart, arcEnd);
+    ctx.arc(0, 0, gridR, arcStart, arcEnd, true);
     ctx.closePath();
 
     // Beam fill
@@ -501,8 +523,8 @@
     ctx.shadowBlur = 0;
 
     // ---- Leading sweep line (more prominent) ----
-    const leadX = Math.sin(sweepAngle) * gridR;
-    const leadY = -Math.cos(sweepAngle) * gridR;
+    const leadX = Math.cos(sweepAngle) * gridR;
+    const leadY = -Math.sin(sweepAngle) * gridR;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(leadX, leadY);
