@@ -246,13 +246,13 @@
         socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
         btnConnect.textContent = 'Connecting…';
         btnConnect.disabled = true;
+        // Safety timeout: if server doesn't respond at all in 10s, revert to demo
         setTimeout(() => {
-          btnConnect.disabled = false;
-          if (!serialConnected) {
+          if (mode === 'arduino' && !serialConnected) {
             setMode('demo');
             btnConnect.textContent = 'Connect to Arduino';
           }
-        }, 2000);
+        }, 10000);
       } else {
         // Already in Arduino mode — clicking connect reconnects
         socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
@@ -263,6 +263,8 @@
   const btnSwitchDemo = document.getElementById('switchToDemo');
   if (btnSwitchDemo) {
     btnSwitchDemo.onclick = () => {
+      // Disconnect serial port on the server first
+      socket.emit('serial-disconnect');
       setMode('demo');
       serialConnected = false;
       if (elConnStatus) {

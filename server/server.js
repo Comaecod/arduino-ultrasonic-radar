@@ -74,10 +74,12 @@ app.get('/api/health', (req, res) => {
 // ---------------------------------------------------------------------------
 // 4. SERIAL PORT STATE
 // ---------------------------------------------------------------------------
-let serialPort = null;          // active SerialPort instance (or null)
-let latestReading = null;       // { angle, distance, timestamp }
+let serialPort = null; // active SerialPort instance (or null)
+let latestReading = null; // { angle, distance, timestamp }
 let currentPortName = SERIAL_PORT;
 let currentBaud = BAUD_RATE;
+let arduinoConfirmed = false; // true only after valid Arduino data received
+let serialConfirmTimeout = null; // timeout waiting for Arduino data
 
 // ---------------------------------------------------------------------------
 // 5. SERIAL PORT CONNECTION LOGIC
@@ -111,19 +113,25 @@ function openSerial(port, baud, acknowledgeSocket = null) {
           error: err.message,
         });
       } else {
-        io.emit('serial-status', { connected: false, port, error: err.message });
+        io.emit('serial-status', {
+          connected: false,
+          port,
+          error: err.message,
+        });
       }
-      // Retry in 3 seconds
-      setTimeout(() => openSerial(port, baud, acknowledgeSocket), 3000);
       return;
     }
-    console.log(`[Serial] Connected to ${port}`);
-    const status = { connected: true, port };
-    if (acknowledgeSocket) {
-      acknowledgeSocket.emit('serial-status', status);
-    } else {
-      io.emit('serial-status', status);
-    }
+    console.log(`[Serial] Port ${port} opened, waiting for Arduino data...`);
+    // Do NOT mark connected yet — wait for valid Arduino data
+    arduinoConfirmed = false;
+    // If no valid Arduino data in 5 seconds, mark disconnected
+    serialConfirmTimeout = setTimeout(() => {
+      if (!arduinoConfirmed) {
+        console.log('[Serial] No Arduino data received within 5s, marking disconnected');
+        arduinoConfirmed = false;
+        io.emit('serial-status', { connected: false, port });
+      }
+    }, 5000);
   });
 
   // Incoming parsed lines: "angle,distance."
@@ -148,6 +156,17 @@ function openSerial(port, baud, acknowledgeSocket = null) {
       timestamp: Date.now(),
     };
 
+    // Confirm Arduino on first valid data reading
+    if (!arduinoConfirmed) {
+      arduinoConfirmed = true;
+      if (serialConfirmTimeout) {
+        clearTimeout(serialConfirmTimeout);
+        serialConfirmTimeout = null;
+      }
+      console.log('[Serial] Arduino confirmed - valid data received');
+      io.emit('serial-status', { connected: true, port: currentPortName });
+    }
+
     // Broadcast to all connected browser clients
     io.emit('radar-data', latestReading);
   });
@@ -161,14 +180,14 @@ function openSerial(port, baud, acknowledgeSocket = null) {
 
   serialPort.on('close', () => {
     console.log('[Serial] Port closed.');
-    const status = { connected: false };
-    if (acknowledgeSocket) acknowledgeSocket.emit('serial-status', status);
-    else io.emit('serial-status', status);
+    arduinoConfirmed = false;
+    if (serialConfirmTimeout) {
+      clearTimeout(serialConfirmTimeout);
+      serialConfirmTimeout = null;
+    }
+    io.emit('serial-status', { connected: false });
   });
 }
-
-// Boot-time serial connection
-openSerial(SERIAL_PORT, BAUD_RATE);
 
 // ---------------------------------------------------------------------------
 // 6. SOCKET.IO — CLIENT CONNECTIONS & CONTROL
@@ -193,6 +212,22 @@ io.on('connection', (socket) => {
     const newBaud = parseInt(baud, 10) || BAUD_RATE;
     console.log(`[Socket] Requested serial port: ${port} @ ${newBaud}`);
     openSerial(port, newBaud, socket);
+  });
+
+  // Client asks to close the serial port (when switching to Demo Mode)
+  socket.on('serial-disconnect', () => {
+    console.log('[Socket] Requested serial disconnect');
+    if (serialPort && serialPort.isOpen) {
+      serialPort.close((err) => {
+        if (err) {
+          console.error('[Serial] Close error:', err.message);
+        } else {
+          console.log('[Serial] Port closed by client request');
+        }
+      });
+    }
+    // Notify all clients that serial is disconnected
+    io.emit('serial-status', { connected: false });
   });
 
   socket.on('disconnect', () => {
