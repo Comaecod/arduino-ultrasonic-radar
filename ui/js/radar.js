@@ -48,14 +48,17 @@
   const resize = () => {
     W = canvas.width = innerWidth;
     H = canvas.height = innerHeight;
-    // Radar origin: centre of the viewport so the whole semicircle is centred
+    // Radar origin: horizontally centred, vertically offset so the
+    // semicircle's bounding box (arc top to diameter line) is centred
+    // in the viewport.
     cx = W / 2;
-    cy = H / 2;
+    const gridR = Math.min(W, H) * (params.radiusPct / 100);
+    cy = H / 2 + gridR / 2;
   };
   resize();
   window.addEventListener('resize', resize);
 
-  // Camera: pan offset in world units. (0,0) = canvas centre.
+  // Camera: pan offset in world units. (0,0) = radar origin (offset below viewport centre).
   let cam = { x: 0, y: 0 };
 
   const worldToScreen = (x, y) => ({
