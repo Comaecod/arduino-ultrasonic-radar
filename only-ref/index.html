@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Radar — interactive radar scanner with neon glow</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#050505; color:#ccc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow:hidden; }
+    canvas { display:block; width:100vw; height:100vh; }
+    #ui {
+      position:absolute; top:10px; left:10px; width:300px;
+      background:rgba(10,10,20,0.85); border:1px solid #444;
+      border-radius:6px; padding:12px; font-size:13px;
+      box-shadow:0 0 10px rgba(0,255,255,0.15);
+    }
+    h2 { margin:0 0 8px 0; font-size:16px; color:#0ff; text-shadow:0 0 8px #0ff; }
+    .row { display:flex; justify-content:space-between; margin:6px 0; }
+    label { color:#aaa; }
+    input[type="range"] { width:180px; }
+    .val { color:#0f0; min-width:40px; text-align:right; }
+    button {
+      width:100%; margin:4px 0; padding:8px; background:#111; color:#0ff;
+      border:1px solid #0ff; border-radius:4px; cursor:pointer; font-size:13px;
+      box-shadow:0 0 6px rgba(0,255,255,0.3);
+    }
+    button:hover { background:#022; }
+    #stats {
+      position:absolute; top:10px; right:10px;
+      background:rgba(10,10,20,0.85); border:1px solid #444;
+      border-radius:6px; padding:10px 14px; font-size:12px;
+      box-shadow:0 0 10px rgba(0,255,255,0.15);
+    }
+    #hint {
+      position:absolute; bottom:10px; left:0; right:0; text-align:center;
+      font-size:12px; color:#666; pointer-events:none;
+    }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h2>Neon Radar</h2>
+  <div class="row"><label>Sweep speed</label><input id="sweep" type="range" min="5" max="200" value="60"><span class="val" id="v-sweep">60</span></div>
+  <div class="row"><label>Beam width</label><input id="beamW" type="range" min="1" max="40" value="10"><span class="val" id="v-beamW">10</span></div>
+  <div class="row"><label>Glow</label><input id="glow" type="range" min="0" max="50" value="15"><span class="val" id="v-glow">15</span></div>
+  <div class="row"><label>Auto‑spawn rate</label><input id="spawn" type="range" min="0" max="20" value="5"><span class="val" id="v-spawn">5</span></div>
+  <div class="row"><label>Max blips</label><input id="maxBlips" type="range" min="10" max="200" value="50"><span class="val" id="v-maxBlips">50</span></div>
+  <div class="row"><label>Base hue</label><input id="colorH" type="range" min="0" max="360" value="180"><span class="val" id="v-colorH">180</span></div>
+  <div class="row"><label>Beam hue</label><input id="beamHue" type="range" min="0" max="360" value="120"><span class="val" id="v-beamHue">120</span></div>
+  <button id="clear">Clear Blips</button>
+  <button id="toggleAuto">Pause Auto</button>
+</div>
+<div id="stats">
+  FPS: <span id="fps">0</span><br>
+  Blips: <span id="blipCount">0</span><br>
+  Sweep: <span id="sweepDeg">0</span>°
+</div>
+<div id="hint">Click to add blip • Right‑click to remove nearest • Drag to pan</div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  let W, H, cx, cy;
+  const resize = () => { W=canvas.width=innerWidth; H=canvas.height=innerHeight; cx=W/2; cy=H/2; };
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Camera: world units = screen pixels (zoom 1), pan offset
+  let cam = { x:0, y:0 };
+  const worldToScreen = (x,y) => ({ x:(x-cam.x)+cx, y:(y-cam.y)+cy });
+  const screenToWorld = (sx,sy) => ({ x:(sx-cx)+cam.x, y:(sy-cy)+cam.y });
+
+  // Pan interaction
+  let dragging = false, lastMouse = null;
+  canvas.addEventListener('mousedown', e => {
+    if(e.button===0) { dragging=true; lastMouse={x:e.clientX,y:e.clientY}; }
+  });
+  window.addEventListener('mouseup', () => dragging=false);
+  window.addEventListener('mousemove', e => {
+    if(dragging && lastMouse) {
+      const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+      cam.x -= dx; cam.y -= dy;
+      lastMouse={x:e.clientX,y:e.clientY};
+    }
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // Params
+  const params = {
+    sweepSpeed: 0.6,    // rad/s
+    beamWidth: 0.1,     // rad
+    glow: 15,
+    spawnRate: 5,       // blips per second
+    maxBlips: 50,
+    baseHue: 180,
+    beamHue: 120,
+  };
+
+  // Blips array
+  let blips = [];
+
+  // Add blip on click
+  canvas.addEventListener('click', e => {
+    const w = screenToWorld(e.clientX, e.clientY);
+    if(blips.length < params.maxBlips) blips.push(createBlip(w.x, w.y));
+  });
+  // Remove nearest blip on right-click
+  canvas.addEventListener('contextmenu', e => {
+    const w = screenToWorld(e.clientX, e.clientY);
+    if(blips.length>0) {
+      let nearest = null, dmin = Infinity;
+      for(const b of blips) {
+        const d = Math.hypot(b.x - w.x, b.y - w.y);
+        if(d < dmin) { dmin = d; nearest = b; }
+      }
+      const idx = blips.indexOf(nearest);
+      if(idx>-1) blips.splice(idx,1);
+    }
+  });
+
+  // UI bindings
+  const bind = (id, target, prop, transform=v=>v) => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      target[prop] = transform(parseFloat(el.value));
+      document.getElementById('v-'+id).textContent = el.value;
+    });
+  };
+  bind('sweep', params, 'sweepSpeed', v=>v/1000);
+  bind('beamW', params, 'beamWidth', v=>v/100);
+  bind('glow', params, 'glow', v=>v);
+  bind('spawn', params, 'spawnRate', v=>v);
+  bind('maxBlips', params, 'maxBlips', v=>parseFloat(v));
+  bind('colorH', params, 'baseHue', v=>v);
+  bind('beamHue', params, 'beamHue', v=>v);
+
+  document.getElementById('clear').onclick = () => { blips.length = 0; };
+  const autoBtn = document.getElementById('toggleAuto');
+  let autoPaused = false;
+  autoBtn.onclick = () => { autoPaused = !autoPaused; autoBtn.textContent = autoPaused ? 'Resume Auto' : 'Pause Auto'; };
+
+  function createBlip(x,y) {
+    // angle from up clockwise: 0=up, increasing clockwise
+    // angle = atan2(x, -y)
+    let a = Math.atan2(x, -y);
+    if(a < 0) a += 2*Math.PI;
+    return {
+      x, y,
+      angle: a,
+      nextPing: 0, // absolute sweep angle
+      activeTimer: 0, // seconds remaining active after ping
+    };
+  }
+
+  // Sweep
+  let sweepAngle = 0; // radians, 0 = up (north), increases clockwise
+
+  // Auto-spawn accumulator
+  let autoSpawnAccum = 0;
+
+  // Main loop
+  let lastTime = performance.now();
+  let frameCount = 0;
+  let fpsAccum = 0;
+  let lastFpsUpdate = lastTime;
+
+  function update(dt) {
+    sweepAngle += params.sweepSpeed * dt;
+
+    // Auto-spawn
+    if(!autoPaused && params.spawnRate > 0) {
+      autoSpawnAccum += params.spawnRate * dt;
+      while(autoSpawnAccum >= 1 && blips.length < params.maxBlips) {
+        spawnRandomBlip();
+        autoSpawnAccum--;
+      }
+    }
+
+    // Determine radar radius in world units (pixels) for spawning
+    const RADIUS = Math.min(W,H) * 0.4;
+
+    // Initialize nextPing for any blip that hasn't been scheduled
+    const sweepMod = sweepAngle % (2*Math.PI);
+    for(const b of blips) {
+      if(b.nextPing === 0) {
+        let delta = (b.angle - sweepMod + 2*Math.PI) % (2*Math.PI);
+        if(delta < 0.001) delta += 2*Math.PI; // avoid immediate ping
+        b.nextPing = sweepAngle + delta;
+      }
+      // Check ping
+      if(sweepAngle >= b.nextPing) {
+        b.activeTimer = 0.5; // seconds of active glow
+        b.nextPing += 2*Math.PI; // schedule next rotation
+      }
+      // Decay active timer
+      if(b.activeTimer > 0) {
+        b.activeTimer -= dt;
+        if(b.activeTimer < 0) b.activeTimer = 0;
+      }
+    }
+
+    // Stats update
+    document.getElementById('blipCount').textContent = blips.length;
+    const deg = (sweepAngle % (2*Math.PI)) * 180/Math.PI;
+    document.getElementById('sweepDeg').textContent = deg.toFixed(0);
+  }
+
+  function spawnRandomBlip() {
+    const RADIUS = Math.min(W,H) * 0.4;
+    const r = Math.random() * RADIUS;
+    const a = Math.random() * 2 * Math.PI;
+    // Convert polar (r,a) where a from up clockwise to x,y
+    const x = Math.sin(a) * r;
+    const y = -Math.cos(a) * r;
+    // Actually we have function createBlip(x,y). So:
+    blips.push(createBlip(x,y));
+  }
+
+  function draw() {
+    // Clear
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0,0,W,H);
+
+    // CRT scanlines (optional)
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1;
+    for(let y=0; y<H; y+=4) {
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+
+    // Compute radar radius in world units (pixels)
+    const gridR = Math.min(W,H) * 0.4;
+
+    // Draw grid (world transform)
+    ctx.save();
+    ctx.translate(cx - cam.x, cy - cam.y);
+    const gridColor = `hsla(${params.baseHue},100%,50%,0.15)`;
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+
+    // Concentric circles
+    for(let r=0.25; r<=1; r+=0.25) {
+      ctx.beginPath();
+      ctx.arc(0,0, gridR * r, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // Radial lines every 30° (12 lines)
+    for(let a=0; a<2*Math.PI; a+=Math.PI/6) {
+      const sx = Math.sin(a) * gridR;
+      const sy = -Math.cos(a) * gridR;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+    }
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(0,0,gridR,0,Math.PI*2);
+    ctx.strokeStyle = `hsla(${params.baseHue},100%,70%,0.3)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Draw blips
+    for(const b of blips) {
+      // Determine appearance based on activeTimer
+      const active = b.activeTimer > 0;
+      const baseSize = active ? 6 : 3;
+      const pulse = active ? 1 + 0.5*Math.sin(b.activeTimer*30) : 1;
+      const size = baseSize * pulse;
+      const alpha = active ? 1.0 : 0.4;
+      const hue = (params.baseHue + (active ? 60 : 0)) % 360; // active blips shift to a brighter hue
+      const sat = active ? 100 : 70;
+      const light = active ? 80 : 50;
+      const color = `hsla(${hue},${sat}%,${light}%,${alpha})`;
+      const glow = params.glow * (active ? 1.5 : 0.5);
+
+      ctx.fillStyle = color;
+      ctx.shadowBlur = glow;
+      ctx.shadowColor = `hsla(${hue},100%,70%,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, size, 0, Math.PI*2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // If active, draw expanding ring
+      if(active) {
+        const ringAge = 0.5 - b.activeTimer; // 0 to 0.5
+        const ringRadius = size + ringAge * 20;
+        const ringAlpha = 1 - ringAge/0.5;
+        ctx.strokeStyle = `hsla(${hue},100%,70%,${ringAlpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, ringRadius, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    }
+
+    // Draw sweep sector/beam
+    // We want a wedge from sweepAngle - beamWidth/2 to sweepAngle + beamWidth/2
+    const halfW = params.beamWidth / 2;
+    const start = sweepAngle - halfW;
+    const end = sweepAngle + halfW;
+    // Convert to canvas coordinates for arc: startAngle = start - PI/2, endAngle = end - PI/2
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.arc(0,0, gridR, start - Math.PI/2, end - Math.PI/2);
+    ctx.closePath();
+    // Beam fill: gradient opacity from high near center? Simple fill with low opacity
+    ctx.fillStyle = `hsla(${params.beamHue},100%,50%,0.08)`;
+    ctx.fill();
+    // Beam edge line
+    ctx.strokeStyle = `hsla(${params.beamHue},100%,70%,0.4)`;
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = params.glow;
+    ctx.shadowColor = `hsl(${params.beamHue},100%,50%)`;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Sweep line (leading edge) more prominent
+    const leadX = Math.sin(sweepAngle) * gridR;
+    const leadY = -Math.cos(sweepAngle) * gridR;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(leadX, leadY);
+    ctx.strokeStyle = `hsl(${params.beamHue},100%,80%)`;
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = params.glow * 1.2;
+    ctx.shadowColor = `hsl(${params.beamHue},100%,60%)`;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Draw a small hub at center
+    ctx.fillStyle = `hsl(${params.beamHue},100%,70%)`;
+    ctx.beginPath();
+    ctx.arc(0,0,4,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Overlay vignette
+    const grad = ctx.createRadialGradient(cx,cy, Math.min(W,H)*0.3, cx,cy, Math.max(W,H)*0.8);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // FPS
+  let last = performance.now();
+  function loop(now) {
+    const dt = (now - last) / 1000;
+    last = now;
+
+    // FPS
+    frameCount++;
+    fpsAccum += dt;
+    if(fpsAccum >= 1) {
+      document.getElementById('fps').textContent = frameCount;
+      frameCount = 0;
+      fpsAccum = 0;
+    }
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

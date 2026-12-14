@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Radar — Semicircle Ultrasonic Radar UI</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Left control panel: all user-tunable radar parameters -->
+  <div id="ui" class="panel">
+    <h2>Neon Radar</h2>
+    <p class="subtitle">Semicircle (half-hemisphere) view</p>
+
+    <div class="row">
+      <label>Sweep speed</label>
+      <input id="sweep" type="range" min="5" max="400" value="90" />
+      <span class="val" id="v-sweep">90</span>
+    </div>
+
+    <div class="row">
+      <label>Beam width (°)</label>
+      <input id="beamW" type="range" min="1" max="60" value="18" />
+      <span class="val" id="v-beamW">18</span>
+    </div>
+
+    <div class="row">
+      <label>Glow</label>
+      <input id="glow" type="range" min="0" max="60" value="20" />
+      <span class="val" id="v-glow">20</span>
+    </div>
+
+    <div class="row">
+      <label>Radar radius (%)</label>
+      <input id="radius" type="range" min="20" max="90" value="45" />
+      <span class="val" id="v-radius">45</span>
+    </div>
+
+    <div class="row">
+      <label>Auto-spawn rate</label>
+      <input id="spawn" type="range" min="0" max="20" value="4" />
+      <span class="val" id="v-spawn">4</span>
+    </div>
+
+    <div class="row">
+      <label>Max blips</label>
+      <input id="maxBlips" type="range" min="10" max="200" value="60" />
+      <span class="val" id="v-maxBlips">60</span>
+    </div>
+
+    <div class="row">
+      <label>Base hue</label>
+      <input id="colorH" type="range" min="0" max="360" value="180" />
+      <span class="val" id="v-colorH">180</span>
+    </div>
+
+    <div class="row">
+      <label>Beam hue</label>
+      <input id="beamHue" type="range" min="0" max="360" value="120" />
+      <span class="val" id="v-beamHue">120</span>
+    </div>
+
+    <div class="row">
+      <label>Serial port</label>
+      <input id="serialPort" type="text" value="COM5" placeholder="e.g. COM5" />
+    </div>
+
+    <button id="connect">Connect to Arduino</button>
+    <button id="clear">Clear Blips</button>
+    <button id="toggleAuto">Pause Auto</button>
+
+    <div class="status" id="connStatus">Serial: disconnected</div>
+  </div>
+
+  <!-- Right stats panel -->
+  <div id="stats" class="panel">
+    <div>FPS: <span id="fps">0</span></div>
+    <div>Blips: <span id="blipCount">0</span></div>
+    <div>Sweep: <span id="sweepDeg">0</span>°</div>
+    <div>Port: <span id="serialInfo">—</span></div>
+  </div>
+
+  <div id="hint">
+    Click to add blip &bull; Right-click to remove nearest &bull; Drag to pan
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/radar.js"></script>
+</body>
+</html>
