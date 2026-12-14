@@ -188,3 +188,46 @@ button:disabled {
   color: #666;
   pointer-events: none;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Mode badge                                                                 */
+/* -------------------------------------------------------------------------- */
+.mode-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.mode-badge-demo {
+  background: rgba(0, 255, 255, 0.15);
+  color: #0ff;
+  border: 1px solid rgba(0, 255, 255, 0.3);
+  box-shadow: 0 0 6px rgba(0, 255, 255, 0.2);
+}
+
+.mode-badge-arduino {
+  background: rgba(0, 255, 0, 0.15);
+  color: #6bff6b;
+  border: 1px solid rgba(0, 255, 0, 0.3);
+  box-shadow: 0 0 6px rgba(0, 255, 0, 0.2);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mode-based visibility                                                      */
+/* -------------------------------------------------------------------------- */
+.mode-arduino .demo-controls {
+  display: none;
+}
+
+.mode-demo .arduino-only {
+  display: none;
+}
+
+.hidden {
+  display: none !important;
+}

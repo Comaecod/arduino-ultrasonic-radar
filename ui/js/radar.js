@@ -122,6 +122,9 @@
   let serialConnected = false;
   let serialPortName = 'COM5';
 
+  // Mode state: 'demo' | 'arduino'
+  let mode = 'demo';
+
   // FPS bookkeeping
   let frameCount = 0;
   let fpsAccum = 0;
@@ -160,6 +163,37 @@
     if (elConnStatus) {
       elConnStatus.textContent = connected ? 'Serial: connected' : 'Serial: disconnected';
       elConnStatus.className = 'status' + (connected ? ' connected' : '');
+    }
+    if (connected) {
+      setMode('arduino');
+    } else {
+      setMode('demo');
+    }
+  }
+
+  function setMode(newMode) {
+    if (mode === newMode) return;
+    mode = newMode;
+
+    const panel = document.getElementById('ui');
+    const badge = document.getElementById('modeBadge');
+    const btnConnect = document.getElementById('connect');
+    const btnSwitch = document.getElementById('switchToDemo');
+
+    if (mode === 'arduino') {
+      panel.classList.remove('mode-demo');
+      panel.classList.add('mode-arduino');
+      badge.textContent = 'Arduino Mode';
+      badge.className = 'mode-badge mode-badge-arduino';
+      if (btnConnect) btnConnect.classList.add('hidden');
+      if (btnSwitch) btnSwitch.classList.remove('hidden');
+    } else {
+      panel.classList.remove('mode-arduino');
+      panel.classList.add('mode-demo');
+      badge.textContent = 'Demo Mode';
+      badge.className = 'mode-badge mode-badge-demo';
+      if (btnConnect) btnConnect.classList.remove('hidden');
+      if (btnSwitch) btnSwitch.classList.add('hidden');
     }
   }
 
@@ -202,13 +236,31 @@
   const btnConnect = document.getElementById('connect');
   if (btnConnect) {
     btnConnect.onclick = () => {
-      socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
-      btnConnect.textContent = serialConnected ? 'Connected' : 'Connecting…';
-      btnConnect.disabled = true;
-      setTimeout(() => {
-        btnConnect.disabled = false;
-        btnConnect.textContent = serialConnected ? 'Connected' : 'Connect to Arduino';
-      }, 1500);
+      if (mode === 'demo') {
+        socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
+        btnConnect.textContent = serialConnected ? 'Connected' : 'Connecting…';
+        btnConnect.disabled = true;
+        setTimeout(() => {
+          btnConnect.disabled = false;
+          btnConnect.textContent = serialConnected ? 'Connected' : 'Connect to Arduino';
+        }, 1500);
+      } else {
+        // Already in Arduino mode — clicking connect reconnects
+        socket.emit('serial-connect', { port: params.serialPort, baud: 9600 });
+      }
+    };
+  }
+
+  const btnSwitchDemo = document.getElementById('switchToDemo');
+  if (btnSwitchDemo) {
+    btnSwitchDemo.onclick = () => {
+      setMode('demo');
+      serialConnected = false;
+      if (elConnStatus) {
+        elConnStatus.textContent = 'Serial: disconnected';
+        elConnStatus.className = 'status';
+      }
+      elSerialInfo.textContent = '—';
     };
   }
 
@@ -333,8 +385,8 @@
       sweepDir = 1;  // reached 15°, go out again
     }
 
-    // Auto-spawn simulated blips
-    if (params.spawnRate > 0) {
+    // Auto-spawn simulated blips (demo mode only)
+    if (mode === 'demo' && params.spawnRate > 0) {
       autoSpawnAccum += params.spawnRate * dt;
       while (autoSpawnAccum >= 1 && blips.length < params.maxBlips) {
         spawnRandomBlip();
