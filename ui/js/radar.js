@@ -172,6 +172,10 @@
     if (mode === newMode) return;
     mode = newMode;
 
+    // Clear all blips when switching modes (demo <-> arduino)
+    blips = [];
+    autoSpawnAccum = 0;
+
     const panel = document.getElementById('ui');
     const badge = document.getElementById('modeBadge');
     const btnConnect = document.getElementById('connect');
