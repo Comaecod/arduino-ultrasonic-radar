@@ -41,7 +41,24 @@
   const elConnStatus = document.getElementById('connStatus');
 
   // --------------------------------------------------------------------------
-  // 2. CANVAS SIZE & CAMERA (world <-> screen transform)
+  // 2. USER-TUNABLE PARAMETERS (bound to UI sliders below)
+  // --------------------------------------------------------------------------
+  const params = {
+    sweepSpeed: 0.9,        // rad/s (default ~ 90/1000)
+    angleStart: (15 * Math.PI) / 180,   // 15°  — Arduino servo lower limit (left end in PDE terms)
+    angleEnd: (165 * Math.PI) / 180,    // 165° — Arduino servo upper limit (right end in PDE terms)
+    beamWidth: 0.3,         // rad  (~18°)
+    glow: 20,
+    radiusPct: 45,          // % of min(W,H)
+    spawnRate: 4,           // blips / second
+    maxBlips: 60,
+    baseHue: 180,           // cyan-ish grid / blip hue
+    beamHue: 120,           // green-ish sweep beam
+    serialPort: 'COM5',
+  };
+
+  // --------------------------------------------------------------------------
+  // 3. CANVAS SIZE & CAMERA (world <-> screen transform)
   // --------------------------------------------------------------------------
   let W, H, cx, cy;
 
@@ -94,23 +111,6 @@
     lastMouse = { x: e.clientX, y: e.clientY };
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  // --------------------------------------------------------------------------
-  // 3. USER-TUNABLE PARAMETERS (bound to UI sliders below)
-  // --------------------------------------------------------------------------
-  const params = {
-    sweepSpeed: 0.9,        // rad/s (default ~ 90/1000)
-    angleStart: (15 * Math.PI) / 180,   // 15°  — Arduino servo lower limit (left end in PDE terms)
-    angleEnd: (165 * Math.PI) / 180,    // 165° — Arduino servo upper limit (right end in PDE terms)
-    beamWidth: 0.3,         // rad  (~18°)
-    glow: 20,
-    radiusPct: 45,          // % of min(W,H)
-    spawnRate: 4,           // blips / second
-    maxBlips: 60,
-    baseHue: 180,           // cyan-ish grid / blip hue
-    beamHue: 120,           // green-ish sweep beam
-    serialPort: 'COM5',
-  };
 
   // --------------------------------------------------------------------------
   // 4. STATE
