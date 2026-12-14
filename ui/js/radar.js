@@ -262,8 +262,8 @@
   function spawnRandomBlip() {
     const RADIUS = Math.min(W, H) * (params.radiusPct / 100);
     const r = Math.random() * RADIUS;
-    // Restrict angle to the semicircle span (0..PI) so auto blips stay in view
-    const a = Math.random() * Math.PI;
+    // Restrict angle to the upper semicircle: -PI/2 (left) -> 0 (up) -> PI/2 (right)
+    const a = -Math.PI / 2 + Math.random() * Math.PI;
     const x = Math.sin(a) * r;
     const y = -Math.cos(a) * r;
     if (blips.length < params.maxBlips) {
@@ -272,17 +272,21 @@
   }
 
   // Insert a blip from live serial data. The Arduino angle is 0..180 degrees
-  // where 90 is straight up; we convert to our 0..PI radian convention.
+  // where 0 = right, 90 = straight up, 180 = left (upper semicircle sweep).
+  // Our JS convention: 0 = up, PI/2 = right, -PI/2 = left.
   function insertSerialBlip(deg, distanceCm) {
     // Clamp to the servo range
     const aDeg = Math.min(Math.max(deg, 0), 180);
-    const a = (aDeg * Math.PI) / 180; // 0 = up, PI/2 = right, PI = down
+    // Convert Arduino angle to JS convention: PI/2 - arduinoRad
+    const a = Math.PI / 2 - (aDeg * Math.PI) / 180;
     const RADIUS = Math.min(W, H) * (params.radiusPct / 100);
     // Scale cm -> pixels roughly (40 cm max maps to full radius)
     const scale = RADIUS / 40;
     const r = Math.min(distanceCm, 40) * scale;
     const x = Math.sin(a) * r;
     const y = -Math.cos(a) * r;
+    // Only keep blips within the upper semicircle
+    if (y > 0 || Math.hypot(x, y) > RADIUS) return;
     const b = createBlip(x, y, { source: 'serial', distance: distanceCm });
     schedulePing(b);
     blips.push(b);
@@ -434,6 +438,9 @@
 
     // ---- Draw blips ----
     for (const b of blips) {
+      // Only draw blips within the upper semicircle (y <= 0, within radar radius)
+      if (b.y > 0 || Math.hypot(b.x, b.y) > gridR) continue;
+
       const active = b.activeTimer > 0;
       const baseSize = active ? 6 : 3;
       const pulse = active ? 1 + 0.5 * Math.sin(b.activeTimer * 30) : 1;
