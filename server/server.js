@@ -99,7 +99,7 @@ function openSerial(port, baud, acknowledgeSocket = null) {
     autoOpen: false,
   });
 
-  const parser = serialPort.pipe(new ReadlineParser({ delimiter: '\n' }));
+  const parser = serialPort.pipe(new ReadlineParser({ delimiter: '.' }));
 
   serialPort.open((err) => {
     if (err) {
@@ -133,8 +133,8 @@ function openSerial(port, baud, acknowledgeSocket = null) {
     const line = rawLine.trim();
     if (!line) return;
 
-    // Arduino ends each reading with '.', e.g. "45,27."
-    const clean = line.endsWith('.') ? line.slice(0, -1) : line;
+    // Arduino sends each reading as "angle,distance."
+    const clean = line;
     const parts = clean.split(',');
 
     if (parts.length !== 2) return;
