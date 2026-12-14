@@ -517,6 +517,38 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
+    // ---- Angle labels on radial lines (degrees) ----
+    ctx.fillStyle = `hsla(${params.baseHue}, 100%, 70%, 0.5)`;
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let a = -Math.PI / 2; a <= Math.PI / 2; a += Math.PI / 6) {
+      const sweepDeg = Math.round(((Math.PI / 2 - a) * 180) / Math.PI);
+      // Only label angles within the sweep range (15° to 165°)
+      if (sweepDeg < 15 || sweepDeg > 165) continue;
+
+      const labelR = gridR * 1.12;
+      const lx = Math.sin(a) * labelR;
+      const ly = -Math.cos(a) * labelR;
+      ctx.fillText(sweepDeg + '°', lx, ly);
+    }
+
+    // ---- Distance labels on arcs (cm) ----
+    // Place distance labels along the right-upper radial line (sweep 60°)
+    const distLabelA = Math.PI / 6; // 30° from up towards right
+    ctx.fillStyle = `hsla(${params.baseHue}, 100%, 70%, 0.5)`;
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    [10, 20, 30, 40].forEach((d, i) => {
+      const r = (gridR * (i + 1)) / 4;
+      const lx = Math.sin(distLabelA) * r + 4;
+      const ly = -Math.cos(distLabelA) * r;
+      ctx.fillText(d + 'cm', lx, ly);
+    });
+
     // ---- Draw blips ----
     for (const b of blips) {
       // Only draw blips within the upper semicircle (y <= 0, within radar radius)
