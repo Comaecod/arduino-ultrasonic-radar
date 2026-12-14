@@ -53,7 +53,7 @@
     maxBlips: 60,
     baseHue: 180,           // cyan-ish grid / blip hue
     beamHue: 120,           // green-ish sweep beam
-    serialPort: 'COM5',
+    serialPort: 'COM3',
   };
 
   // --------------------------------------------------------------------------
@@ -120,7 +120,7 @@
   let autoSpawnAccum = 0;
 
   let serialConnected = false;
-  let serialPortName = 'COM5';
+  let serialPortName = 'COM3';
 
   // Mode state: 'demo' | 'arduino'
   let mode = 'demo';
@@ -225,7 +225,7 @@
   if (elSerialPort) {
     elSerialPort.value = params.serialPort;
     elSerialPort.addEventListener('change', () => {
-      params.serialPort = elSerialPort.value.trim() || 'COM5';
+      params.serialPort = elSerialPort.value.trim() || 'COM3';
     });
   }
 

@@ -64,13 +64,13 @@ npm start
 # or: node server.js
 ```
 
-By default the server listens on **http://localhost:3000** and tries to open serial port **COM5** at **9600 baud**.
+By default the server listens on **http://localhost:3000** and tries to open serial port **COM3** at **9600 baud**.
 
 ### 3. Open the UI
 Visit **http://localhost:3000** in your browser.
 
 ### 4. Connect to the Arduino
-In the UI control panel, type your Arduino's serial port (e.g. `COM5` on Windows, `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux/Mac) and click **Connect to Arduino**. The server will open the port and live detections will appear on the radar.
+In the UI control panel, type your Arduino's serial port (e.g. `COM3` on Windows, `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux/Mac) and click **Connect to Arduino**. The server will open the port and live detections will appear on the radar.
 
 > If you don't have an Arduino handy, the UI still works in **demo mode**: it auto-spawns simulated blips so you can see the sweep, grid, and glow in action.
 
@@ -88,7 +88,7 @@ In the UI control panel, type your Arduino's serial port (e.g. `COM5` on Windows
 | Max blips | Maximum number of blips on screen |
 | Base hue | Grid / inactive blip colour (HSL hue) |
 | Beam hue | Sweep beam / active blip colour |
-| Serial port | Arduino serial port (e.g. COM5) |
+| Serial port | Arduino serial port (e.g. COM3) |
 
 **Interactions:**
 * **Left-click** anywhere in the upper half to add a manual blip.

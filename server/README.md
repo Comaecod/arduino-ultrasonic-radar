@@ -29,7 +29,7 @@ Server starts at **http://localhost:3000** (configurable via `HTTP_PORT`).
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `RADAR_PORT` | `COM5` | Arduino serial port |
+| `RADAR_PORT` | `COM3` | Arduino serial port |
 | `RADAR_BAUD` | `9600` | Baud rate (must match the sketch) |
 | `HTTP_PORT`  | `3000` | Web server port |
 
@@ -42,7 +42,7 @@ RADAR_PORT=/dev/ttyACM0 RADAR_BAUD=9600 HTTP_PORT=3000 npm start
 Example (Windows PowerShell):
 
 ```powershell
-$env:RADAR_PORT="COM5"; $env:RADAR_BAUD="9600"; npm start
+$env:RADAR_PORT="COM3"; $env:RADAR_BAUD="9600"; npm start
 ```
 
 ## Serial data format

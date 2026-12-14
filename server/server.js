@@ -39,7 +39,7 @@ const path = require('path');
 // ---------------------------------------------------------------------------
 // 2. CONFIGURATION (from environment or defaults)
 // ---------------------------------------------------------------------------
-const SERIAL_PORT = process.env.RADAR_PORT || 'COM5';
+const SERIAL_PORT = process.env.RADAR_PORT || 'COM3';
 const BAUD_RATE = parseInt(process.env.RADAR_BAUD || '9600', 10);
 const HTTP_PORT = parseInt(process.env.HTTP_PORT || '3000', 10);
 
