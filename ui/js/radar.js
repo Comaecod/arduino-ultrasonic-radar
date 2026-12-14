@@ -534,19 +534,28 @@
       ctx.fillText(sweepDeg + '°', lx, ly);
     }
 
-    // ---- Distance labels on arcs (cm) ----
-    // Place distance labels along the right-upper radial line (sweep 60°)
-    const distLabelA = Math.PI / 6; // 30° from up towards right
+    // ---- Distance labels on diameter line (cm) ----
+    // From left to right: 40-30-20-10-0-10-20-30-40 cm
+    const labelY = -12; // slightly above the diameter line
+    const distLabels = [
+      { x: -gridR, d: 40, align: 'right' },
+      { x: -gridR * 0.75, d: 30, align: 'right' },
+      { x: -gridR * 0.5, d: 20, align: 'right' },
+      { x: -gridR * 0.25, d: 10, align: 'right' },
+      { x: 0, d: 0, align: 'center' },
+      { x: gridR * 0.25, d: 10, align: 'left' },
+      { x: gridR * 0.5, d: 20, align: 'left' },
+      { x: gridR * 0.75, d: 30, align: 'left' },
+      { x: gridR, d: 40, align: 'left' },
+    ];
+
     ctx.fillStyle = `hsla(${params.baseHue}, 100%, 70%, 0.5)`;
     ctx.font = '12px monospace';
-    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    [10, 20, 30, 40].forEach((d, i) => {
-      const r = (gridR * (i + 1)) / 4;
-      const lx = Math.sin(distLabelA) * r + 4;
-      const ly = -Math.cos(distLabelA) * r;
-      ctx.fillText(d + 'cm', lx, ly);
+    distLabels.forEach(({ x, d, align }) => {
+      ctx.textAlign = align;
+      ctx.fillText(d + 'cm', x, labelY);
     });
 
     // ---- Draw blips ----
