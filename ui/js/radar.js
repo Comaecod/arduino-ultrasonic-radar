@@ -14,7 +14,7 @@
  *     semicircular arc, plus a horizontal diameter line at the base.
  *
  * Controls map to the <input> elements in index.html:
- *   sweep speed, beam width, glow, radar radius, auto-spawn rate, max blips,
+ *   sweep speed, beam width, radar radius, auto-spawn rate, max blips,
  *   base hue, beam hue, and serial port.
  *
  * Serial data format from Arduino:  angle,distance.
@@ -48,7 +48,6 @@
     angleStart: (15 * Math.PI) / 180,   // 15°  — Arduino servo lower limit (left end in PDE terms)
     angleEnd: (165 * Math.PI) / 180,    // 165° — Arduino servo upper limit (right end in PDE terms)
     beamWidth: 0.3,         // rad  (~18°)
-    glow: 20,
     radiusPct: 45,          // % of min(W,H)
     spawnRate: 4,           // blips / second
     maxBlips: 60,
@@ -182,7 +181,6 @@
 
   bind('sweep', params, 'sweepSpeed', (v) => v / 1000);
   bind('beamW', params, 'beamWidth', (v) => (v * Math.PI) / 180); // degrees -> radians
-  bind('glow', params, 'glow', (v) => v);
   bind('radius', params, 'radiusPct', (v) => v);
   bind('spawn', params, 'spawnRate', (v) => v);
   bind('maxBlips', params, 'maxBlips', (v) => v);
@@ -200,7 +198,6 @@
   // --------------------------------------------------------------------------
   // 7. BUTTON ACTIONS
   // --------------------------------------------------------------------------
-  let autoPaused = false;
 
   const btnConnect = document.getElementById('connect');
   if (btnConnect) {
@@ -219,14 +216,7 @@
   if (btnClear) {
     btnClear.onclick = () => {
       blips = [];
-    };
-  }
-
-  const btnAuto = document.getElementById('toggleAuto');
-  if (btnAuto) {
-    btnAuto.onclick = () => {
-      autoPaused = !autoPaused;
-      btnAuto.textContent = autoPaused ? 'Resume Auto' : 'Pause Auto';
+      autoSpawnAccum = 0;
     };
   }
 
@@ -343,8 +333,8 @@
       sweepDir = 1;  // reached 15°, go out again
     }
 
-    // Auto-spawn simulated blips (only when not paused)
-    if (!autoPaused && params.spawnRate > 0) {
+    // Auto-spawn simulated blips
+    if (params.spawnRate > 0) {
       autoSpawnAccum += params.spawnRate * dt;
       while (autoSpawnAccum >= 1 && blips.length < params.maxBlips) {
         spawnRandomBlip();
@@ -474,7 +464,7 @@
       const sat = active ? 100 : 70;
       const light = active ? 80 : 50;
       const color = `hsla(${hue},${sat}%,${light}%,${alpha})`;
-      const glow = params.glow * (active ? 1.5 : 0.5);
+      const glow = 20 * (active ? 1.5 : 0.5);
 
       ctx.fillStyle = color;
       ctx.shadowBlur = glow;
@@ -520,7 +510,7 @@
     // Beam edge
     ctx.strokeStyle = `hsla(${params.beamHue},100%,70%,0.35)`;
     ctx.lineWidth = 1;
-    ctx.shadowBlur = params.glow * 0.6;
+    ctx.shadowBlur = 20 * 0.6;
     ctx.shadowColor = `hsl(${params.beamHue},100%,50%)`;
     ctx.stroke();
     ctx.shadowBlur = 0;
@@ -533,7 +523,7 @@
     ctx.lineTo(leadX, leadY);
     ctx.strokeStyle = `hsl(${params.beamHue},100%,85%)`;
     ctx.lineWidth = 3;
-    ctx.shadowBlur = params.glow * 1.2;
+    ctx.shadowBlur = 20 * 1.2;
     ctx.shadowColor = `hsl(${params.beamHue},100%,60%)`;
     ctx.stroke();
     ctx.shadowBlur = 0;
