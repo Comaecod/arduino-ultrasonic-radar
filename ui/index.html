@@ -64,6 +64,8 @@
     <button id="connect">Connect to Arduino</button>
     <button id="clear">Clear Blips</button>
 
+    <div class="panel-hint">Click to add blip &bull; Right-click to remove nearest &bull; Drag to pan</div>
+
     <div class="status" id="connStatus">Serial: disconnected</div>
   </div>
 
@@ -73,10 +75,6 @@
     <div>Blips: <span id="blipCount">0</span></div>
     <div>Sweep: <span id="sweepDeg">0</span>°</div>
     <div>Port: <span id="serialInfo">—</span></div>
-  </div>
-
-  <div id="hint">
-    Click to add blip &bull; Right-click to remove nearest &bull; Drag to pan
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
