@@ -7,6 +7,10 @@ import { useState } from 'react';
  * Mirrors the original ui/index.html #ui panel exactly (same HTML structure,
  * same classes, same behavior).
  *
+ * Slider rows are rendered from a config array via the SliderRow sub-component,
+ * keeping the JSX DRY. Each row shares the same pattern: label, range input,
+ * value display, and onInput handler.
+ *
  * Props:
  *   mode          — 'demo' | 'arduino'
  *   badgeText     — badge display text
@@ -18,10 +22,44 @@ import { useState } from 'react';
  *   onSerialPort  — (value) => serial port input updater
  *   onConnect     — connect to Arduino handler
  *   onSwitchDemo  — switch to demo mode handler
+ *   onToggleSync  — () => toggle sync-to-servo state
+ *   synced        — boolean, is beam synced to servo
  *   panelRef      — ref to the panel div (for collapse toggle)
  *   collapsed     — boolean, is panel collapsed
  *   onToggleCollapse — () => toggle collapsed state
  */
+
+/**
+ * SliderRow — a single tunable parameter row.
+ * Encapsulates the shared pattern: label, range input, value span,
+ * auto-unsync-on-change, and param update.
+ */
+function SliderRow({
+  id, label, min, max, value, setValue, param, transform, onToggleSync, synced, onParamChange,
+}) {
+  const handleInput = (e) => {
+    const v = e.target.value;
+    setValue(v);
+    if (synced) onToggleSync();
+    onParamChange(param, v, transform);
+  };
+
+  return (
+    <div className="row" key={id}>
+      <label>{label}</label>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onInput={handleInput}
+      />
+      <span className="val" id={`v-${id}`}>{value}</span>
+    </div>
+  );
+}
+
 export default function ControlPanel({
   mode,
   badgeText,
@@ -42,21 +80,29 @@ export default function ControlPanel({
   const [serialPortValue, setSerialPortValue] = useState('COM3');
 
   // Slider display values (kept in React state so the <span class="val"> updates)
-  const [valSweep, setValSweep] = useState('400');
-  const [valBeamW, setValBeamW] = useState('18');
-  const [valRadius, setValRadius] = useState('45');
-  const [valSpawn, setValSpawn] = useState('4');
-  const [valColorH, setValColorH] = useState('180');
-  const [valBeamHue, setValBeamHue] = useState('120');
+  const [sliderValues, setSliderValues] = useState({
+    sweep: '400',
+    beamW: '18',
+    radius: '45',
+    spawn: '4',
+    colorH: '180',
+    beamHue: '120',
+  });
 
   const isArduino = mode === 'arduino';
 
-  // When synced to servo, moving any slider turns sync off
-  const handleSliderInput = (handler) => (e) => {
-    if (synced) {
-      onToggleSync();
-    }
-    handler(e);
+  // Slider configuration: id, label, min, max, param name, value transform
+  const sliderConfigs = [
+    { id: 'sweep', label: 'Sweep speed', min: 5, max: 400, param: 'sweepSpeed', transform: (v) => v / 1000 },
+    { id: 'beamW', label: 'Beam width (°)', min: 1, max: 60, param: 'beamWidth', transform: (v) => (v * Math.PI) / 180 },
+    { id: 'radius', label: 'Radar radius (%)', min: 20, max: 90, param: 'radiusPct', transform: (v) => v },
+    { id: 'spawn', label: 'Auto-spawn rate', min: 0, max: 20, param: 'spawnRate', transform: (v) => v },
+    { id: 'colorH', label: 'Base hue', min: 0, max: 360, param: 'baseHue', transform: (v) => v },
+    { id: 'beamHue', label: 'Beam hue', min: 0, max: 360, param: 'beamHue', transform: (v) => v },
+  ];
+
+  const setSliderValue = (id, v) => {
+    setSliderValues((prev) => ({ ...prev, [id]: v }));
   };
 
   return (
@@ -74,6 +120,7 @@ export default function ControlPanel({
         </span>
       </h2>
 
+      {/* Sweep speed (always visible, outside demo-controls) */}
       <div className="row">
         <label>Sweep speed</label>
         <input
@@ -81,113 +128,34 @@ export default function ControlPanel({
           type="range"
           min="5"
           max="400"
-          value={valSweep}
-          onInput={handleSliderInput((e) => {
+          value={sliderValues.sweep}
+          onInput={(e) => {
             const v = e.target.value;
-            setValSweep(v);
+            setSliderValue('sweep', v);
+            if (synced) onToggleSync();
             onParamChange('sweepSpeed', v, (vv) => vv / 1000);
-          })}
+          }}
         />
-        <span className="val" id="v-sweep">
-          {valSweep}
-        </span>
+        <span className="val" id="v-sweep">{sliderValues.sweep}</span>
       </div>
 
       <div className="demo-controls">
-        <div className="row">
-          <label>Beam width (°)</label>
-          <input
-            id="beamW"
-            type="range"
-            min="1"
-            max="60"
-            value={valBeamW}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValBeamW(v);
-              onParamChange('beamWidth', v, (vv) => (vv * Math.PI) / 180);
-            })}
+        {sliderConfigs.map((cfg) => (
+          <SliderRow
+            key={cfg.id}
+            id={cfg.id}
+            label={cfg.label}
+            min={cfg.min}
+            max={cfg.max}
+            value={sliderValues[cfg.id]}
+            setValue={(v) => setSliderValue(cfg.id, v)}
+            param={cfg.param}
+            transform={cfg.transform}
+            onToggleSync={onToggleSync}
+            synced={synced}
+            onParamChange={onParamChange}
           />
-          <span className="val" id="v-beamW">
-            {valBeamW}
-          </span>
-        </div>
-
-        <div className="row">
-          <label>Radar radius (%)</label>
-          <input
-            id="radius"
-            type="range"
-            min="20"
-            max="90"
-            value={valRadius}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValRadius(v);
-              onParamChange('radiusPct', v);
-            })}
-          />
-          <span className="val" id="v-radius">
-            {valRadius}
-          </span>
-        </div>
-
-        <div className="row">
-          <label>Auto-spawn rate</label>
-          <input
-            id="spawn"
-            type="range"
-            min="0"
-            max="20"
-            value={valSpawn}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValSpawn(v);
-              onParamChange('spawnRate', v);
-            })}
-          />
-          <span className="val" id="v-spawn">
-            {valSpawn}
-          </span>
-        </div>
-
-        <div className="row">
-          <label>Base hue</label>
-          <input
-            id="colorH"
-            type="range"
-            min="0"
-            max="360"
-            value={valColorH}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValColorH(v);
-              onParamChange('baseHue', v);
-            })}
-          />
-          <span className="val" id="v-colorH">
-            {valColorH}
-          </span>
-        </div>
-
-        <div className="row">
-          <label>Beam hue</label>
-          <input
-            id="beamHue"
-            type="range"
-            min="0"
-            max="360"
-            value={valBeamHue}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValBeamHue(v);
-              onParamChange('beamHue', v);
-            })}
-          />
-          <span className="val" id="v-beamHue">
-            {valBeamHue}
-          </span>
-        </div>
+        ))}
       </div>
 
       <div className={`row arduino-only ${!isArduino ? 'hidden' : ''}`}>

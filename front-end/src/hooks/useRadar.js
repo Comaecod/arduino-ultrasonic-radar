@@ -1,3 +1,15 @@
+/*
+ * ============================================================================
+ *  NEON RADAR UI — APP LOGIC (hooks/useRadar.js)
+ * ============================================================================
+ * Radar canvas logic orchestrated from pure utilities in src/util/:
+ *   - constants.js   — radar constants & defaults
+ *   - math.js        — angle conversion, coordinate transforms, clamping
+ *   - blip.js        — blip lifecycle (create, update, spawn, insert, remove)
+ *   - render.js      — all canvas drawing operations
+ * ============================================================================
+ */
+
 import {
   useRef,
   useState,
@@ -5,22 +17,62 @@ import {
   useCallback,
 } from 'react';
 
+import {
+  ANGLE_START,
+  ANGLE_END,
+  DEFAULT_SWEEP_SPEED,
+  DEFAULT_BEAM_WIDTH,
+  DEFAULT_RADIUS_PCT,
+  DEFAULT_SPAWN_RATE,
+  DEFAULT_BASE_HUE,
+  DEFAULT_BEAM_HUE,
+  DEFAULT_SERIAL_PORT,
+} from '../util/constants';
+
+import {
+  screenToWorld,
+} from '../util/math';
+
+import {
+  createBlip,
+  spawnRandomBlip,
+  insertSerialBlip,
+  updateBlip,
+} from '../util/blip';
+
+import {
+  drawScanlines,
+  drawGridRings,
+  drawRadialLines,
+  drawOuterRim,
+  drawDiameterLine,
+  drawAngleLabels,
+  drawDistanceLabels,
+  drawBlips,
+  drawBeam,
+  drawVignette,
+} from '../util/render';
+
 /**
  * useRadar
  * --------
- * Encapsulates ALL radar canvas logic (ported verbatim from js/radar.js).
+ * Encapsulates ALL radar canvas logic. Orchestrates pure utilities from
+ * src/util/ and manages React refs/state for the animation loop.
  *
  * Params:
- *   canvasRef — ref to the <canvas id="c" />
- *   socket    — Socket.IO client instance (from useSocket)
+ *   canvasRef   — ref to the <canvas id="c" />
+ *   socket      — Socket.IO client instance (ref) from useSocket
+ *   syncedToServo — when true, beam angle comes from Arduino serial data
+ *   onModeChange  — callback fired when mode switches (arduino <-> demo)
  *
  * Returns:
- *   radarStats — { fps, blipCount, sweepDeg, serialInfo, connStatusText,
- *                  connStatusClass, mode, badgeText, badgeClass }
- *   setParam   — (id, value, transform) => update a user-tunable param
- *   setSerialPort — (value) => update serial port input value
+ *   radarStats   — { fps, blipCount, sweepDeg, serialInfo, connStatusText,
+ *                    connStatusClass, mode, badgeText, badgeClass }
+ *   setParam     — (id, value, transform) => update a user-tunable param
+ *   setSerialPort— (value) => update serial port input value
  *   connectArduino — () => optimistic connect + emit serial-connect
  *   switchToDemo — () => disconnect serial + switch to demo mode
+ *   resize       — () => recompute canvas size & camera
  */
 export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange) {
   // --------------------------------------------------------------------------
@@ -53,11 +105,10 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
   // State
   const blipsRef = useRef([]);
-  const sweepRef = useRef({ angle: 0, dir: 1 });
+  const sweepRef = useRef({ angle: ANGLE_START, dir: 1 });
   const spawnAccumRef = useRef(0);
 
-  const serialRef = useRef({ connected: false, portName: 'COM3' });
-
+  const serialRef = useRef({ connected: false, portName: DEFAULT_SERIAL_PORT });
   const modeRef = useRef('demo');
 
   // FPS bookkeeping
@@ -65,30 +116,27 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
   // Params (bound to UI sliders)
   const paramsRef = useRef({
-    sweepSpeed: 0.4,        // rad/s — matches slider max (400 / 1000)
-    angleStart: (15 * Math.PI) / 180,
-    angleEnd: (165 * Math.PI) / 180,
-    beamWidth: 0.3,
-    radiusPct: 45,
-    spawnRate: 4,
-    baseHue: 180,
-    beamHue: 120,
-    serialPort: 'COM3',
+    sweepSpeed: DEFAULT_SWEEP_SPEED,
+    angleStart: ANGLE_START,
+    angleEnd: ANGLE_END,
+    beamWidth: DEFAULT_BEAM_WIDTH,
+    radiusPct: DEFAULT_RADIUS_PCT,
+    spawnRate: DEFAULT_SPAWN_RATE,
+    baseHue: DEFAULT_BASE_HUE,
+    beamHue: DEFAULT_BEAM_HUE,
+    serialPort: DEFAULT_SERIAL_PORT,
   });
 
-  // Latest angle reported by the Arduino servo (radians). Used when syncedToServo is true.
-  const servoAngleRef = useRef(paramsRef.current.angleStart);
+  // Latest angle reported by the Arduino servo (radians). Used when synced.
+  const servoAngleRef = useRef(ANGLE_START);
+  const prevServoAngleRef = useRef(ANGLE_START);
 
-  // Previous servo angle — used to detect sweep direction when synced.
-  const prevServoAngleRef = useRef(paramsRef.current.angleStart);
-
-  // Keep latest syncedToServo in a ref so the animation loop ([] deps) always reads it fresh.
+  // Keep latest syncedToServo in a ref so the animation loop ([] deps) reads it fresh.
   const syncedRef = useRef(syncedToServo);
   syncedRef.current = syncedToServo;
 
   // --------------------------------------------------------------------------
   // 3. SOCKET HANDLERS
-  //    `socket` is a ref ({ current: SocketIOClient | null }) from useSocket.
   // --------------------------------------------------------------------------
   useEffect(() => {
     const sock = socket.current;
@@ -96,8 +144,9 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
     sock.on('radar-data', (data) => {
       if (!data || typeof data.angle !== 'number') return;
-      insertSerialBlip(data.angle, data.distance);
-      // Store the servo's actual reported angle (degrees -> radians) for sync mode
+      const { W, H } = sizeRef.current;
+      const b = insertSerialBlip(data.angle, data.distance, W, H, paramsRef.current.radiusPct);
+      if (b) blipsRef.current.push(b);
       servoAngleRef.current = (data.angle * Math.PI) / 180;
     });
 
@@ -170,21 +219,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   }, [canvasRef]);
 
   // --------------------------------------------------------------------------
-  // 5. WORLD <-> SCREEN TRANSFORM
-  // --------------------------------------------------------------------------
-  const worldToScreen = (x, y) => {
-    const { W, H, cx, cy } = sizeRef.current;
-    const { x: camX, y: camY } = camRef.current;
-    return { x: (x - camX) + cx, y: (y - camY) + cy };
-  };
-
-  const screenToWorld = (sx, sy) => {
-    const { cx, cy } = sizeRef.current;
-    const { x: camX, y: camY } = camRef.current;
-    return { x: (sx - cx) + camX, y: (sy - cy) + camY };
-  };
-
-  // --------------------------------------------------------------------------
   // 6. PAN INTERACTION
   // --------------------------------------------------------------------------
   const attachMouseHandlers = useCallback((canvas) => {
@@ -227,91 +261,16 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   const onContextMenu = (e) => e.preventDefault();
 
   const onCanvasClick = (e) => {
-    const w = screenToWorld(e.clientX, e.clientY);
+    const w = screenToWorld(e.clientX, e.clientY, sizeRef.current.cx, sizeRef.current.cy, camRef.current.x, camRef.current.y);
     if (w.y > 0) return;
     blipsRef.current.push(createBlip(w.x, w.y, { source: 'manual' }));
   };
 
-  const onCanvasRightClick = (e) => {
-    const w = screenToWorld(e.clientX, e.clientY);
-    removeNearest(w.x, w.y);
-  };
-
   // --------------------------------------------------------------------------
-  // 7. BLIP HELPERS
-  // --------------------------------------------------------------------------
-  function worldToAngle(x, y) {
-    let a = Math.atan2(-y, x);
-    if (a < 0) a += 2 * Math.PI;
-    return a;
-  }
-
-  function createBlip(x, y, opts = {}) {
-    const a = worldToAngle(x, y);
-    return {
-      x,
-      y,
-      angle: a,
-      distance: opts.distance || 0,
-      source: opts.source || 'manual',
-      activeTimer: 0,
-      pingedForward: false,
-      pingedBackward: false,
-      life: 3.0, // seconds before the blip fades away completely
-    };
-  }
-
-  function spawnRandomBlip() {
-    const { W, H } = sizeRef.current;
-    const RADIUS = Math.min(W, H) * (paramsRef.current.radiusPct / 100);
-    const r = Math.random() * RADIUS;
-    const a =
-      paramsRef.current.angleStart +
-      Math.random() * (paramsRef.current.angleEnd - paramsRef.current.angleStart);
-    const x = Math.cos(a) * r;
-    const y = -Math.sin(a) * r;
-    blipsRef.current.push(createBlip(x, y, { source: 'auto' }));
-  }
-
-  function insertSerialBlip(deg, distanceCm) {
-    // Ignore zero or invalid distances — they plot at the radar origin (center)
-    if (!distanceCm || distanceCm <= 0) return;
-
-    const aDeg = Math.min(Math.max(deg, 0), 180);
-    const a = (aDeg * Math.PI) / 180;
-    const { W, H } = sizeRef.current;
-    const RADIUS = Math.min(W, H) * (paramsRef.current.radiusPct / 100);
-    const scale = RADIUS / 40;
-    const r = Math.min(distanceCm, 40) * scale;
-    const x = Math.cos(a) * r;
-    const y = -Math.sin(a) * r;
-    if (y > 0 || Math.hypot(x, y) > RADIUS) return;
-    const b = createBlip(x, y, { source: 'serial', distance: distanceCm });
-    blipsRef.current.push(b);
-  }
-
-  function removeNearest(wx, wy) {
-    if (blipsRef.current.length === 0) return;
-    let nearest = null;
-    let dmin = Infinity;
-    for (const b of blipsRef.current) {
-      const d = Math.hypot(b.x - wx, b.y - wy);
-      if (d < dmin) {
-        dmin = d;
-        nearest = b;
-      }
-    }
-    const idx = blipsRef.current.indexOf(nearest);
-    if (idx > -1) blipsRef.current.splice(idx, 1);
-  }
-
-  // --------------------------------------------------------------------------
-  // 8. UPDATE — advance sweep, auto-spawn, ping blips
+  // 7. UPDATE — advance sweep, auto-spawn, ping blips
   // --------------------------------------------------------------------------
   function update(dt) {
-    const { angleStart, angleEnd, sweepSpeed, spawnRate, mode } =
-      paramsRef.current;
-    // NOTE: mode is not in paramsRef; use modeRef.current
+    const { angleStart, angleEnd, sweepSpeed, spawnRate } = paramsRef.current;
     const currentMode = modeRef.current;
 
     // Oscillating sweep between angleStart (15°) and angleEnd (165°)
@@ -327,8 +286,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     }
     sweepRef.current = { angle, dir };
 
-    // When synced to servo, use the Arduino's reported angle for pings instead
-    // of the internal sweep angle, so blips glow when the physical beam passes them.
+    // When synced to servo, use the Arduino's reported angle for pings
     let beamAngle = sweepRef.current.angle;
     let beamDir = dir;
     if (syncedRef.current) {
@@ -339,9 +297,10 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
     // Auto-spawn simulated blips (demo mode only)
     if (currentMode === 'demo' && spawnRate > 0) {
+      const { W, H } = sizeRef.current;
       spawnAccumRef.current += spawnRate * dt;
       while (spawnAccumRef.current >= 1) {
-        spawnRandomBlip();
+        blipsRef.current.push(spawnRandomBlip(W, H, angleStart, angleEnd, paramsRef.current.radiusPct));
         spawnAccumRef.current -= 1;
       }
     }
@@ -350,31 +309,9 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     const { W, H } = sizeRef.current;
     const RADIUS = Math.min(W, H) * (paramsRef.current.radiusPct / 100);
 
+    // Update each blip (ping + timers + life decay)
     for (const b of blipsRef.current) {
-      if (beamDir === 1) {
-        if (!b.pingedForward && beamAngle >= b.angle) {
-          b.activeTimer = 0.5;
-          b.pingedForward = true;
-        }
-        if (b.pingedForward && beamAngle < b.angle) {
-          b.pingedForward = false;
-        }
-      } else {
-        if (!b.pingedBackward && beamAngle <= b.angle) {
-          b.activeTimer = 0.5;
-          b.pingedBackward = true;
-        }
-        if (b.pingedBackward && beamAngle > b.angle) {
-          b.pingedBackward = false;
-        }
-      }
-      if (b.activeTimer > 0) {
-        b.activeTimer -= dt;
-        if (b.activeTimer < 0) b.activeTimer = 0;
-      }
-
-      // Decay blip lifetime so old detections fade away
-      b.life -= dt;
+      updateBlip(b, dt, beamAngle, beamDir);
     }
 
     // Remove blips whose lifetime has expired
@@ -384,12 +321,12 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     setRadarStats((prev) => ({
       ...prev,
       blipCount: blipsRef.current.length,
-      sweepDeg: Math.round((angle * 180) / Math.PI),
+      sweepDeg: Math.round((sweepRef.current.angle * 180) / Math.PI),
     }));
   }
 
   // --------------------------------------------------------------------------
-  // 9. DRAW — semicircle (half-hemisphere) radar
+  // 8. DRAW — semicircle (half-hemisphere) radar
   // --------------------------------------------------------------------------
   function draw() {
     const canvas = canvasRef.current;
@@ -402,15 +339,8 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     ctx.fillStyle = '#050505';
     ctx.fillRect(0, 0, W, H);
 
-    // CRT scanlines (subtle)
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.lineWidth = 1;
-    for (let y = 0; y < H; y += 4) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
+    // CRT scanlines
+    drawScanlines(ctx, W, H);
 
     // World-space radar radius
     const gridR = Math.min(W, H) * (paramsRef.current.radiusPct / 100);
@@ -421,189 +351,32 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     ctx.save();
     ctx.translate(cx - camX, cy - camY);
 
-    const gridColor = `hsla(${paramsRef.current.baseHue}, 100%, 50%, 0.15)`;
-    ctx.strokeStyle = gridColor;
-    ctx.lineWidth = 1;
-
-    // Concentric semicircular grid rings (upper half only)
-    const ringStart = Math.PI;
-    const ringEnd = 0;
-
-    for (let frac = 0.25; frac <= 1; frac += 0.25) {
-      ctx.beginPath();
-      ctx.arc(0, 0, gridR * frac, ringStart, ringEnd, false);
-      ctx.stroke();
-    }
-
-    // Radial reference lines every 30° within the semicircle
-    for (let a = -Math.PI / 2; a <= Math.PI / 2; a += Math.PI / 6) {
-      const sx = Math.sin(a) * gridR;
-      const sy = -Math.cos(a) * gridR;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(sx, sy);
-      ctx.stroke();
-    }
-
-    // Outer rim (semicircle arc)
-    ctx.beginPath();
-    ctx.arc(0, 0, gridR, ringStart, ringEnd, false);
-    ctx.strokeStyle = `hsla(${paramsRef.current.baseHue}, 100%, 70%, 0.35)`;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Horizontal diameter line (the base of the semicircle)
-    ctx.beginPath();
-    ctx.moveTo(-gridR, 0);
-    ctx.lineTo(gridR, 0);
-    ctx.strokeStyle = `hsla(${paramsRef.current.baseHue}, 100%, 60%, 0.25)`;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Angle labels on radial lines (degrees)
-    ctx.fillStyle = `hsla(${paramsRef.current.baseHue}, 100%, 70%, 0.5)`;
-    ctx.font = '12px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    const { angleStart, angleEnd } = paramsRef.current;
-    for (let a = -Math.PI / 2; a <= Math.PI / 2; a += Math.PI / 6) {
-      const sweepDeg = Math.round(((Math.PI / 2 - a) * 180) / Math.PI);
-      if (sweepDeg < 15 || sweepDeg > 165) continue;
-
-      const labelR = gridR * 1.12;
-      const lx = Math.sin(a) * labelR;
-      const ly = -Math.cos(a) * labelR;
-      ctx.fillText(sweepDeg + '°', lx, ly);
-    }
-
-    // Distance labels on diameter line (cm)
-    const labelY = -12;
-    const distLabels = [
-      { x: -gridR, d: 40, align: 'right' },
-      { x: -gridR * 0.75, d: 30, align: 'right' },
-      { x: -gridR * 0.5, d: 20, align: 'right' },
-      { x: -gridR * 0.25, d: 10, align: 'right' },
-      { x: 0, d: 0, align: 'center' },
-      { x: gridR * 0.25, d: 10, align: 'left' },
-      { x: gridR * 0.5, d: 20, align: 'left' },
-      { x: gridR * 0.75, d: 30, align: 'left' },
-      { x: gridR, d: 40, align: 'left' },
-    ];
-
-    ctx.fillStyle = `hsla(${paramsRef.current.baseHue}, 100%, 70%, 0.5)`;
-    ctx.font = '12px monospace';
-    ctx.textBaseline = 'middle';
-
-    distLabels.forEach(({ x, d, align }) => {
-      ctx.textAlign = align;
-      ctx.fillText(d + 'cm', x, labelY);
-    });
-
-    // Draw blips
     const { baseHue, beamHue } = paramsRef.current;
-    for (const b of blipsRef.current) {
-      if (b.y > 0 || Math.hypot(b.x, b.y) > gridR) continue;
 
-      const active = b.activeTimer > 0;
-      const baseSize = active ? 6 : 3;
-      const pulse = active ? 1 + 0.5 * Math.sin(b.activeTimer * 30) : 1;
-      const size = baseSize * pulse;
-      const alpha = active ? 1.0 : 0.45 * Math.max(0, Math.min(1, b.life / 3.0));
-      const hue = (baseHue + (active ? 60 : 0)) % 360;
-      const sat = active ? 100 : 70;
-      const light = active ? 80 : 50;
-      const color = `hsla(${hue},${sat}%,${light}%,${alpha})`;
-      const glow = 20 * (active ? 1.5 : 0.5) * Math.max(0, Math.min(1, b.life / 3.0));
+    // Grid
+    drawGridRings(ctx, gridR, baseHue);
+    drawRadialLines(ctx, gridR, baseHue);
+    drawOuterRim(ctx, gridR, baseHue);
+    drawDiameterLine(ctx, gridR, baseHue);
+    drawAngleLabels(ctx, gridR, baseHue);
+    drawDistanceLabels(ctx, gridR, baseHue);
 
-      ctx.fillStyle = color;
-      ctx.shadowBlur = glow;
-      ctx.shadowColor = `hsla(${hue},100%,70%,${alpha})`;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+    // Blips
+    drawBlips(ctx, blipsRef.current, gridR, baseHue, beamHue);
 
-      // Expanding ring when active
-      if (active) {
-        const ringAge = 0.5 - b.activeTimer;
-        const ringRadius = size + ringAge * 20;
-        const ringAlpha = 1 - ringAge / 0.5;
-        ctx.strokeStyle = `hsla(${hue},100%,70%,${ringAlpha})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, ringRadius, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // Draw sweep sector / beam (wedge around sweepAngle)
+    // Beam (uses servo angle when synced, internal sweep otherwise)
     const beamAngle = syncedRef.current ? servoAngleRef.current : sweepRef.current.angle;
-    const halfW = paramsRef.current.beamWidth / 2;
-    const start = beamAngle - halfW;
-    const end = beamAngle + halfW;
-
-    const arcStart = -end;
-    const arcEnd = -start;
-
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, gridR, arcStart, arcEnd, false);
-    ctx.closePath();
-
-    // Beam fill
-    ctx.fillStyle = `hsla(${beamHue},100%,50%,0.07)`;
-    ctx.fill();
-
-    // Beam edge
-    ctx.strokeStyle = `hsla(${beamHue},100%,70%,0.35)`;
-    ctx.lineWidth = 1;
-    ctx.shadowBlur = 20 * 0.6;
-    ctx.shadowColor = `hsl(${beamHue},100%,50%)`;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Leading sweep line
-    const leadX = Math.cos(beamAngle) * gridR;
-    const leadY = -Math.sin(beamAngle) * gridR;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(leadX, leadY);
-    ctx.strokeStyle = `hsl(${beamHue},100%,85%)`;
-    ctx.lineWidth = 3;
-    ctx.shadowBlur = 20 * 1.2;
-    ctx.shadowColor = `hsl(${beamHue},100%,60%)`;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Hub at centre
-    ctx.fillStyle = `hsl(${beamHue},100%,70%)`;
-    ctx.beginPath();
-    ctx.arc(0, 0, 4, 0, Math.PI * 2);
-    ctx.fill();
+    drawBeam(ctx, gridR, beamAngle, paramsRef.current.beamWidth, beamHue);
 
     ctx.restore();
 
     // Vignette overlay
-    const grad = ctx.createRadialGradient(
-      cx,
-      cy,
-      Math.min(W, H) * 0.25,
-      cx,
-      cy,
-      Math.max(W, H) * 0.9
-    );
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.75)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    drawVignette(ctx, W, H, cx, cy);
   }
 
   // --------------------------------------------------------------------------
-  // 10. FPS & ANIMATION LOOP
+  // 9. FPS & ANIMATION LOOP
   // --------------------------------------------------------------------------
-  // Ref for the FPS value displayed on screen (avoids recreating the loop
-  // every second when radarStats.fps changes).
   const fpsDisplayRef = useRef(0);
 
   const loop = useCallback(
@@ -637,7 +410,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   );
 
   // --------------------------------------------------------------------------
-  // 11. INIT — canvas, resize, loop, mouse handlers
+  // 10. INIT — canvas, resize, loop, mouse handlers
   // --------------------------------------------------------------------------
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -655,12 +428,11 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
     return () => {
       window.removeEventListener('resize', resize);
-      // Mouse handlers are cleaned up by attachMouseHandlers return
     };
   }, [canvasRef, resize, attachMouseHandlers, loop]);
 
   // --------------------------------------------------------------------------
-  // 12. PARAM BINDINGS — called by ControlPanel sliders
+  // 11. PARAM BINDINGS — called by ControlPanel sliders
   // --------------------------------------------------------------------------
   const setParam = useCallback((id, value, transform = (v) => v) => {
     const v = parseFloat(value);
@@ -668,36 +440,27 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   }, []);
 
   const setSerialPort = useCallback((value) => {
-    paramsRef.current.serialPort = value.trim() || 'COM3';
+    paramsRef.current.serialPort = value.trim() || DEFAULT_SERIAL_PORT;
   }, []);
 
   // --------------------------------------------------------------------------
-  // 13. BUTTON ACTIONS
+  // 12. BUTTON ACTIONS
   // --------------------------------------------------------------------------
   const connectArduino = useCallback(() => {
     const sock = socket.current;
     if (modeRef.current === 'demo') {
-      // Switch to Arduino mode immediately (optimistic UI)
       setSerialConnected(true, paramsRef.current.serialPort);
       if (sock) {
-        sock.emit('serial-connect', {
-          port: paramsRef.current.serialPort,
-          baud: 9600,
-        });
+        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
       }
-      // Safety timeout: if server doesn't respond at all in 10s, revert to demo
       setTimeout(() => {
         if (modeRef.current === 'arduino' && !serialRef.current.connected) {
           setSerialConnected(false, paramsRef.current.serialPort);
         }
       }, 10000);
     } else {
-      // Already in Arduino mode — clicking connect reconnects
       if (sock) {
-        sock.emit('serial-connect', {
-          port: paramsRef.current.serialPort,
-          baud: 9600,
-        });
+        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
       }
     }
   }, [socket]);
@@ -711,7 +474,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   }, [socket]);
 
   // --------------------------------------------------------------------------
-  // 14. RETURN
+  // 13. RETURN
   // --------------------------------------------------------------------------
   return {
     radarStats,

@@ -21,9 +21,14 @@ front-end/
     │   ├── ControlPanel.jsx   # Left control panel (sliders, buttons, collapse toggle on project name)
     │   ├── StatsPanel.jsx     # Right stats panel (FPS, blips, sweep, port)
     │   └── Footer.jsx         # Footer text at bottom of page
-    └── hooks/
-        ├── useSocket.js       # Socket.IO connection to the backend (port 3000)
-        └── useRadar.js        # Radar canvas logic: sweep, blips, ping timers, draw loop
+    ├── hooks/
+    │   ├── useSocket.js       # Socket.IO connection to the backend (port 3000)
+    │   └── useRadar.js        # Radar canvas logic: sweep, blips, ping timers, draw loop
+    └── util/
+        ├── constants.js       # Radar constants & defaults (angles, speeds, hues, TTL)
+        ├── math.js            # Pure math: angle conversion, coordinate transforms, clamping
+        ├── blip.js            # Blip lifecycle: create, update, spawn, insert, remove nearest
+        └── render.js          # Canvas drawing: grid, rings, beam, blips, vignette, labels
 └── README.md               # this file
 ```
 
@@ -49,7 +54,6 @@ Open **http://localhost:5173** in your browser.
 | Beam width (°) | Angular width of the sweeping wedge |
 | Radar radius (%) | Size of the radar as % of the smaller screen dimension |
 | Auto-spawn rate | Simulated blips per second (demo mode) |
-| Max blips | Maximum number of blips on screen |
 | Base hue | Grid / inactive blip colour (HSL hue) |
 | Beam hue | Sweep beam / active blip colour |
 | Serial port | Arduino serial port (e.g. COM3) |
@@ -59,7 +63,8 @@ Open **http://localhost:5173** in your browser.
 * Right-click to remove the nearest blip.
 * Left-drag to pan the view.
 * Click the project name (`DRISHTI (दृष्टि)`) to collapse/expand the left panel.
-* Clear Blips removes all blips.
+
+**Blip lifetime:** Blips auto-expire after 3 seconds (TTL). They glow when the sweep beam passes over them, then fade out and disappear — no manual clear needed.
 
 ## Demo mode
 
