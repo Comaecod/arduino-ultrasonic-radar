@@ -66,6 +66,7 @@ h2 {
   color: #0ff;
   text-shadow: 0 0 8px #0ff;
   letter-spacing: 1px;
+  cursor: pointer;
 }
 
 /* -------------------------------------------------------------------------- */

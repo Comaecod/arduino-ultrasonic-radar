@@ -60,7 +60,7 @@ const int numReadings = 3;
 // HC-SR04 is unreliable outside roughly 2 cm .. 400 cm. Readings outside this
 // window are clamped so the UI does not show wild spikes.
 const int minValidDistance = 2;   // cm
-const int maxValidDistance = 400; // cm
+// const int maxValidDistance = 400; // cm
 
 // ---------------------------------------------------------------------------
 // GLOBALS
@@ -150,14 +150,14 @@ int calculateDistance() {
   digitalWrite(trigPin, LOW);
 
   // Measure the echo pulse (with a built-in ~1s timeout inside pulseIn)
-  duration = pulseIn(echoPin, HIGH);
+  duration = pulseIn(echoPin, HIGH, 30000);   // 30 ms timeout (~400 cm max range)
 
   // Convert microseconds to centimetres
   distance = (int)(duration * 0.034 / 2);
 
-  // Clamp to sane physical limits so the UI never spikes
-  if (distance < minValidDistance) distance = minValidDistance;
-  if (distance > maxValidDistance) distance = maxValidDistance;
+  // Clamp to sane physical limits so the UI never spikes.
+  // Anything beyond 40 cm (or below minValidDistance) becomes 0 so it won't plot on the radar.
+  if (distance > 40 || distance < minValidDistance) distance = 0;
 
   return distance;
 }

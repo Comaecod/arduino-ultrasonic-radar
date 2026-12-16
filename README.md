@@ -3,10 +3,10 @@
 A complete ultrasonic radar system:
 
 * **Arduino** (HC-SR04 + servo) sweeps and streams `angle,distance.` over serial.
-* **Node.js server** reads the serial port and broadcasts readings via Socket.IO.
-* **HTML/CSS/JS UI** renders a neon **semicircle (half-hemisphere)** radar with live blips, a sweeping beam, grids, and tunable controls.
+* **Node.js backend** reads the serial port and broadcasts readings via Socket.IO.
+* **React + Vite frontend** renders a neon semicircle (half-hemisphere) radar with live blips, a sweeping beam, grids, and tunable controls.
 
-> **Note:** The original reference files (`arduino.ino`, `radar.pde`, `index.html`) have been moved to `only-ref/` — they are kept only for reference and are not part of the active build.
+> **Note:** The original `server/` and `ui/` folders have been replaced by `back-end/` and `front-end/`. The old reference files (`only-ref/`) have been removed.
 
 ---
 
@@ -14,75 +14,86 @@ A complete ultrasonic radar system:
 
 ```
 radar/
-├── only-ref/                 # Original reference files (do not edit)
+├── arduino/                 # Arduino sketch (upload to the board)
 │   ├── arduino.ino
-│   ├── radar.pde
-│   └── index.html
-├── arduino/                  # Arduino sketch (upload to the board)
-│   └── arduino.ino
-├── server/                   # Node.js backend
+│   └── README.md            # hardware wiring & upload instructions
+├── back-end/                # Node.js backend (port 3000)
+│   ├── backend.js           # entry point
+│   ├── config.js            # env vars & defaults
+│   ├── server.js            # Express + Socket.IO + static file serving
+│   ├── serial.js            # SerialPort open / read / close
+│   ├── socketHandlers.js    # Socket.IO client connections & control events
 │   ├── package.json
-│   └── server.js
-├── ui/                       # Radar UI (HTML/CSS/JS)
+│   └── README.md            # backend setup & run commands
+├── front-end/               # React + Vite frontend (port 5173)
 │   ├── index.html
-│   ├── css/
-│   │   └── style.css
-│   └── js/
-│       └── radar.js
-└── README.md                 # this file
+│   ├── vite.config.js
+│   ├── package.json
+│   └── src/
+│       ├── main.jsx         # React entry point
+│       ├── App.jsx          # orchestrator: socket + radar + panels
+│       ├── index.css        # all radar styles
+│       ├── components/
+│       │   ├── ControlPanel.jsx   # left control panel (sliders, buttons, collapse)
+│       │   ├── StatsPanel.jsx     # right stats panel (FPS, blips, sweep, port)
+│       │   └── Footer.jsx
+│       └── hooks/
+│           ├── useSocket.js       # Socket.IO connection to backend
+│           └── useRadar.js        # radar canvas logic (sweep, blips, draw loop)
+│   └── README.md            # frontend setup & run commands
+├── .gitignore
+├── package-lock.json
+├── README.md                # this file
+└── README.pdf
 ```
 
 ---
 
-## Hardware (Arduino side)
+## How it works (one line each)
 
-| Arduino pin | HC-SR04 / Servo |
-|-------------|-----------------|
-| 11          | HC-SR04 Trig    |
-| 12          | HC-SR04 Echo    |
-| 13          | Servo signal    |
-| 5V / GND    | Power (power the servo separately if possible) |
-
-1. Wire the HC-SR04 and servo as above.
-2. Open `arduino/arduino.ino` in the Arduino IDE.
-3. Select your board & port, then upload.
-4. Open the Serial Monitor at **9600 baud** — you should see `angle,distance.` lines.
+| Part | What it does |
+|------|-------------|
+| **Arduino** | Sweeps a servo + HC-SR04 ultrasonic sensor (15°–165°), prints `angle,distance.` over serial at 9600 baud. |
+| **Backend** | Opens the serial port, parses the stream, serves the built frontend, and broadcasts `{ angle, distance, timestamp }` over Socket.IO as `radar-data`. |
+| **Frontend** | React + Vite app that connects to the backend via Socket.IO, draws the semicircle radar on a `<canvas>`, and plots live blips from the serial data. |
 
 ---
 
-## Running the UI (Node.js server)
+## Running the project (two terminals)
 
-### 1. Install dependencies
+You need **two servers running at the same time**:
+
+### Terminal 1 — Backend (Node.js, port 3000)
+
 ```bash
-cd server
+cd back-end
 npm install
+node backend.js
+# or: npm start
 ```
 
-### 2. Start the server
+The backend listens on `http://localhost:3000` and tries to open serial port `COM3` at 9600 baud by default.
+
+### Terminal 2 — Frontend (React + Vite, port 5173)
+
 ```bash
-npm start
-# or: node server.js
+cd front-end
+npm install
+npm run dev
 ```
 
-By default the server listens on **http://localhost:3000** and tries to open serial port **COM3** at **9600 baud**.
+Then open **http://localhost:5173** in your browser.
 
-### 3. Open the UI
-Visit **http://localhost:3000** in your browser.
-
-### 4. Connect to the Arduino
-In the UI control panel, type your Arduino's serial port (e.g. `COM3` on Windows, `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux/Mac) and click **Connect to Arduino**. The server will open the port and live detections will appear on the radar.
-
-> If you don't have an Arduino handy, the UI still works in **demo mode**: it auto-spawns simulated blips so you can see the sweep, grid, and glow in action.
+The frontend connects to the backend at `http://localhost:3000` for Socket.IO.
 
 ---
 
-## Configuration (all in the UI)
+## Controls (all in the UI)
 
 | Control | What it does |
-|---------|--------------|
-| Sweep speed | How fast the beam rotates (rad/s) |
+|---------|-------------|
+| Sweep speed | How fast the beam rotates |
 | Beam width (°) | Angular width of the sweeping wedge |
-| Glow | Neon glow intensity of the beam and blips |
 | Radar radius (%) | Size of the radar as % of the smaller screen dimension |
 | Auto-spawn rate | Simulated blips per second (demo mode) |
 | Max blips | Maximum number of blips on screen |
@@ -91,48 +102,23 @@ In the UI control panel, type your Arduino's serial port (e.g. `COM3` on Windows
 | Serial port | Arduino serial port (e.g. COM3) |
 
 **Interactions:**
-* **Left-click** anywhere in the upper half to add a manual blip.
-* **Right-click** to remove the nearest blip.
-* **Left-drag** to pan the view.
-* **Clear Blips** removes all blips.
-* **Pause Auto** stops simulated blip spawning.
+* Left-click in the upper half to add a manual blip.
+* Right-click to remove the nearest blip.
+* Left-drag to pan the view.
+* Click the project name (`DRISHTI (दृष्टि)`) to collapse/expand the left panel.
+* Clear Blips removes all blips.
 
 ---
 
-## Semicircle (half-hemisphere) design
+## Demo mode
 
-The original `index.html` drew a full circle. This rebuild renders a **half-hemisphere**:
-
-* Radar origin is at the **bottom centre** of the canvas.
-* The sweep spans the upper half-plane (angles 0° … 180°, matching the Arduino's 15°…165° servo range).
-* Grid rings, radial reference lines, and the outer rim are drawn only over the semicircular arc, plus a horizontal diameter line at the base.
-* All blips, the sweep beam, and the leading edge are confined to the upper half.
+If you don't have an Arduino handy, the UI works in **demo mode**: it auto-spawns simulated blips so you can see the sweep, grid, and glow in action.
 
 ---
 
-## Arduino sketch improvements (vs. reference)
+## Hardware wiring (Arduino)
 
-The `arduino/arduino.ino` includes:
-
-* **Moving-average filter** (configurable window) to smooth HC-SR04 jitter.
-* **Distance sanity clamping** (2 cm … 400 cm) so wild spikes never reach the UI.
-* **Configurable constants** at the top (pins, angle range 15–165°, step delay, baud).
-* **Trailing `.` terminator** on every serial line so the Node parser splits readings reliably.
-* Extensive comments explaining wiring, math, and each function.
-
----
-
-## Serial data format
-
-Arduino → Server → UI:
-
-```
-angle,distance.
-```
-
-Example: `45,27.`
-
-The server strips the trailing `.`, parses the two numbers, and broadcasts `{ angle, distance, timestamp }` over Socket.IO as the `radar-data` event.
+See `arduino/README.md` for pinout and upload instructions.
 
 ---
 
