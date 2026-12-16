@@ -225,3 +225,8 @@ button:disabled {
 .hidden {
   display: none !important;
 }
+
+/* Collapsed panel: keep only the project name (h2) visible at top-left */
+#ui.collapsed > :not(h2) {
+  display: none;
+}

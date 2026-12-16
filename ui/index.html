@@ -84,6 +84,17 @@
   </footer>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/radar.js"></script>
+  <script>
+  (function () {
+    var title = document.querySelector('#ui h2');
+    var panel = document.getElementById('ui');
+    if (!title || !panel) return;
+    title.style.cursor = 'pointer';
+    title.addEventListener('click', function () {
+      panel.classList.toggle('collapsed');
+    });
+  })();
+</script>
+<script src="js/radar.js"></script>
 </body>
 </html>

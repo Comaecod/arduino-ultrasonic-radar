@@ -13,7 +13,7 @@ A complete ultrasonic radar system:
 ## Folder structure
 
 ```
-radar-build/
+radar/
 ├── only-ref/                 # Original reference files (do not edit)
 │   ├── arduino.ino
 │   ├── radar.pde
