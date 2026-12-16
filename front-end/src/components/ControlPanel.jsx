@@ -18,7 +18,6 @@ import { useState } from 'react';
  *   onSerialPort  — (value) => serial port input updater
  *   onConnect     — connect to Arduino handler
  *   onSwitchDemo  — switch to demo mode handler
- *   onClear       — clear blips handler
  *   panelRef      — ref to the panel div (for collapse toggle)
  *   collapsed     — boolean, is panel collapsed
  *   onToggleCollapse — () => toggle collapsed state
@@ -34,7 +33,6 @@ export default function ControlPanel({
   onSerialPort,
   onConnect,
   onSwitchDemo,
-  onClear,
   onToggleSync,
   synced,
   panelRef,
@@ -48,7 +46,6 @@ export default function ControlPanel({
   const [valBeamW, setValBeamW] = useState('18');
   const [valRadius, setValRadius] = useState('45');
   const [valSpawn, setValSpawn] = useState('4');
-  const [valMaxBlips, setValMaxBlips] = useState('60');
   const [valColorH, setValColorH] = useState('180');
   const [valBeamHue, setValBeamHue] = useState('120');
 
@@ -155,25 +152,6 @@ export default function ControlPanel({
         </div>
 
         <div className="row">
-          <label>Max blips</label>
-          <input
-            id="maxBlips"
-            type="range"
-            min="10"
-            max="200"
-            value={valMaxBlips}
-            onInput={handleSliderInput((e) => {
-              const v = e.target.value;
-              setValMaxBlips(v);
-              onParamChange('maxBlips', v);
-            })}
-          />
-          <span className="val" id="v-maxBlips">
-            {valMaxBlips}
-          </span>
-        </div>
-
-        <div className="row">
           <label>Base hue</label>
           <input
             id="colorH"
@@ -235,9 +213,6 @@ export default function ControlPanel({
         onClick={onSwitchDemo}
       >
         Switch to Demo Mode
-      </button>
-      <button id="clear" onClick={onClear}>
-        Clear Blips
       </button>
 
       {isArduino && (

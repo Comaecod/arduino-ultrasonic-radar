@@ -21,9 +21,8 @@ import {
  *   setSerialPort — (value) => update serial port input value
  *   connectArduino — () => optimistic connect + emit serial-connect
  *   switchToDemo — () => disconnect serial + switch to demo mode
- *   clearBlips — () => clear all blips
  */
-export function useRadar(canvasRef, socket, syncedToServo = false) {
+export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange) {
   // --------------------------------------------------------------------------
   // 1. DISPLAY STATE (React state — triggers re-renders for the Stats panel)
   // --------------------------------------------------------------------------
@@ -72,7 +71,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
     beamWidth: 0.3,
     radiusPct: 45,
     spawnRate: 4,
-    maxBlips: 60,
     baseHue: 180,
     beamHue: 120,
     serialPort: 'COM3',
@@ -123,6 +121,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
       blipsRef.current = [];
       spawnAccumRef.current = 0;
       updateModeDisplay(newMode);
+      if (onModeChange) onModeChange(newMode);
     }
 
     updateSerialDisplay(connected);
@@ -230,9 +229,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
   const onCanvasClick = (e) => {
     const w = screenToWorld(e.clientX, e.clientY);
     if (w.y > 0) return;
-    if (blipsRef.current.length < paramsRef.current.maxBlips) {
-      blipsRef.current.push(createBlip(w.x, w.y, { source: 'manual' }));
-    }
+    blipsRef.current.push(createBlip(w.x, w.y, { source: 'manual' }));
   };
 
   const onCanvasRightClick = (e) => {
@@ -260,6 +257,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
       activeTimer: 0,
       pingedForward: false,
       pingedBackward: false,
+      life: 3.0, // seconds before the blip fades away completely
     };
   }
 
@@ -272,9 +270,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
       Math.random() * (paramsRef.current.angleEnd - paramsRef.current.angleStart);
     const x = Math.cos(a) * r;
     const y = -Math.sin(a) * r;
-    if (blipsRef.current.length < paramsRef.current.maxBlips) {
-      blipsRef.current.push(createBlip(x, y, { source: 'auto' }));
-    }
+    blipsRef.current.push(createBlip(x, y, { source: 'auto' }));
   }
 
   function insertSerialBlip(deg, distanceCm) {
@@ -292,9 +288,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
     if (y > 0 || Math.hypot(x, y) > RADIUS) return;
     const b = createBlip(x, y, { source: 'serial', distance: distanceCm });
     blipsRef.current.push(b);
-    while (blipsRef.current.length > paramsRef.current.maxBlips) {
-      blipsRef.current.shift();
-    }
   }
 
   function removeNearest(wx, wy) {
@@ -316,7 +309,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
   // 8. UPDATE — advance sweep, auto-spawn, ping blips
   // --------------------------------------------------------------------------
   function update(dt) {
-    const { angleStart, angleEnd, sweepSpeed, spawnRate, maxBlips, mode } =
+    const { angleStart, angleEnd, sweepSpeed, spawnRate, mode } =
       paramsRef.current;
     // NOTE: mode is not in paramsRef; use modeRef.current
     const currentMode = modeRef.current;
@@ -347,7 +340,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
     // Auto-spawn simulated blips (demo mode only)
     if (currentMode === 'demo' && spawnRate > 0) {
       spawnAccumRef.current += spawnRate * dt;
-      while (spawnAccumRef.current >= 1 && blipsRef.current.length < maxBlips) {
+      while (spawnAccumRef.current >= 1) {
         spawnRandomBlip();
         spawnAccumRef.current -= 1;
       }
@@ -379,7 +372,13 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
         b.activeTimer -= dt;
         if (b.activeTimer < 0) b.activeTimer = 0;
       }
+
+      // Decay blip lifetime so old detections fade away
+      b.life -= dt;
     }
+
+    // Remove blips whose lifetime has expired
+    blipsRef.current = blipsRef.current.filter((b) => b.life > 0);
 
     // Stat updates
     setRadarStats((prev) => ({
@@ -510,12 +509,12 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
       const baseSize = active ? 6 : 3;
       const pulse = active ? 1 + 0.5 * Math.sin(b.activeTimer * 30) : 1;
       const size = baseSize * pulse;
-      const alpha = active ? 1.0 : 0.45;
+      const alpha = active ? 1.0 : 0.45 * Math.max(0, Math.min(1, b.life / 3.0));
       const hue = (baseHue + (active ? 60 : 0)) % 360;
       const sat = active ? 100 : 70;
       const light = active ? 80 : 50;
       const color = `hsla(${hue},${sat}%,${light}%,${alpha})`;
-      const glow = 20 * (active ? 1.5 : 0.5);
+      const glow = 20 * (active ? 1.5 : 0.5) * Math.max(0, Math.min(1, b.life / 3.0));
 
       ctx.fillStyle = color;
       ctx.shadowBlur = glow;
@@ -711,11 +710,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
     setSerialConnected(false, paramsRef.current.serialPort);
   }, [socket]);
 
-  const clearBlips = useCallback(() => {
-    blipsRef.current = [];
-    spawnAccumRef.current = 0;
-  }, []);
-
   // --------------------------------------------------------------------------
   // 14. RETURN
   // --------------------------------------------------------------------------
@@ -725,7 +719,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false) {
     setSerialPort,
     connectArduino,
     switchToDemo,
-    clearBlips,
     resize,
   };
 }

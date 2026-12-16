@@ -37,8 +37,11 @@ export default function App() {
     setSerialPort,
     connectArduino,
     switchToDemo,
-    clearBlips,
-  } = useRadar(canvasRef, socket, syncedToServo);
+  } = useRadar(canvasRef, socket, syncedToServo, (newMode) => {
+    if (newMode === 'demo') {
+      setSyncedToServo(false);
+    }
+  });
 
   // --- Collapse / expand ----------------------------------------------------
   const toggleCollapse = useCallback(() => {
@@ -69,7 +72,6 @@ export default function App() {
         onSerialPort={setSerialPort}
         onConnect={connectArduino}
         onSwitchDemo={switchToDemo}
-        onClear={clearBlips}
         onToggleSync={toggleSync}
         synced={syncedToServo}
         panelRef={panelRef}
