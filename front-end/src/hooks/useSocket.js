@@ -7,18 +7,13 @@ import { io } from 'socket.io-client';
  * Manages the Socket.IO connection to the Node backend (port 3000).
  *
  * Returns:
- *   socket        — the Socket.IO client instance (ref)
- *   serialConnect — (port, baud) => emit 'serial-connect'
- *   serialDisconnect — () => emit 'serial-disconnect'
+ *   socket — the Socket.IO client instance (ref)
  *
  * Callbacks (passed in options):
  *   onConnect        — fired on socket connect
  *   onDisconnect     — fired on socket disconnect
  *   onRadarData      — (data) => handle { angle, distance, timestamp }
  *   onSerialStatus   — (status) => handle { connected, port, error? }
- *
- * Callbacks are stored in refs so that passing new inline function
- * references on each render does not re-subscribe / reconnect the socket.
  */
 export function useSocket({
   onConnect,
@@ -32,33 +27,15 @@ export function useSocket({
   const callbackRef = useRef({ onConnect, onDisconnect, onRadarData, onSerialStatus });
   callbackRef.current = { onConnect, onDisconnect, onRadarData, onSerialStatus };
 
-  const serialConnect = useCallback(
-    (port, baud = 9600) => {
-      if (socketRef.current) {
-        socketRef.current.emit('serial-connect', { port, baud });
-      }
-    },
-    []
-  );
-
-  const serialDisconnect = useCallback(() => {
-    if (socketRef.current) {
-      socketRef.current.emit('serial-disconnect');
-    }
-  }, []);
-
   useEffect(() => {
-    // Backend runs on http://localhost:3000
-    const socket = io('http://localhost:3000');
+    const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:3000');
     socketRef.current = socket;
 
     socket.on('connect', () => {
-      console.log('[Socket] Connected to server');
       if (callbackRef.current.onConnect) callbackRef.current.onConnect();
     });
 
     socket.on('disconnect', () => {
-      console.log('[Socket] Disconnected from server');
       if (callbackRef.current.onDisconnect) callbackRef.current.onDisconnect();
     });
 
@@ -77,5 +54,5 @@ export function useSocket({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { socket: socketRef, serialConnect, serialDisconnect };
+  return { socket: socketRef };
 }

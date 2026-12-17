@@ -18,14 +18,16 @@ radar/
 │   ├── arduino.ino
 │   └── README.md            # hardware wiring & upload instructions
 ├── back-end/                # Node.js backend (port 3000)
+│   ├── .env                 # environment variables (RADAR_PORT, RADAR_BAUD, HTTP_PORT)
 │   ├── backend.js           # entry point
-│   ├── config.js            # env vars & defaults
+│   ├── config.js            # env vars & defaults (loads .env via dotenv)
 │   ├── server.js            # Express + Socket.IO + static file serving
 │   ├── serial.js            # SerialPort open / read / close
 │   ├── socketHandlers.js    # Socket.IO client connections & control events
 │   ├── package.json
 │   └── README.md            # backend setup & run commands
 ├── front-end/               # React + Vite frontend (port 5173)
+│   ├── .env                 # environment variables (VITE_API_URL, VITE_WS_URL)
 │   ├── index.html
 │   ├── vite.config.js
 │   ├── package.json
@@ -37,9 +39,14 @@ radar/
 │       │   ├── ControlPanel.jsx   # left control panel (sliders, buttons, collapse)
 │       │   ├── StatsPanel.jsx     # right stats panel (FPS, blips, sweep, port)
 │       │   └── Footer.jsx
-│       └── hooks/
-│           ├── useSocket.js       # Socket.IO connection to backend
-│           └── useRadar.js        # radar canvas logic (sweep, blips, draw loop)
+│       ├── hooks/
+│       │   ├── useSocket.js       # Socket.IO connection to backend
+│       │   └── useRadar.js        # radar canvas logic (sweep, blips, draw loop)
+│       └── util/
+│           ├── constants.js       # radar constants & defaults
+│           ├── math.js            # angle conversion, coordinate transforms, clamping
+│           ├── blip.js            # blip lifecycle (create, update, spawn, insert)
+│           └── render.js          # canvas drawing (grid, rings, beam, blips, vignette, labels)
 │   └── README.md            # frontend setup & run commands
 ├── .gitignore
 ├── package-lock.json
@@ -67,12 +74,13 @@ You need **two servers running at the same time**:
 
 ```bash
 cd back-end
-npm install
+npm install   # installs dotenv + other deps
 node backend.js
 # or: npm start
 ```
 
-The backend listens on `http://localhost:3000` and tries to open serial port `COM3` at 9600 baud by default.
+The backend listens on `http://localhost:3000` and tries to open serial port `COM3` at 9600 baud by default.  
+Edit `back-end/.env` to change the serial port, baud rate, or HTTP port.
 
 ### Terminal 2 — Frontend (React + Vite, port 5173)
 
@@ -84,7 +92,8 @@ npm run dev
 
 Then open **http://localhost:5173** in your browser.
 
-The frontend connects to the backend at `http://localhost:3000` for Socket.IO.
+The frontend connects to the backend at `http://localhost:3000` for Socket.IO.  
+Edit `front-end/.env` to change the backend URL.
 
 ---
 
@@ -96,17 +105,16 @@ The frontend connects to the backend at `http://localhost:3000` for Socket.IO.
 | Beam width (°) | Angular width of the sweeping wedge |
 | Radar radius (%) | Size of the radar as % of the smaller screen dimension |
 | Auto-spawn rate | Simulated blips per second (demo mode) |
-| Max blips | Maximum number of blips on screen |
 | Base hue | Grid / inactive blip colour (HSL hue) |
 | Beam hue | Sweep beam / active blip colour |
-| Serial port | Arduino serial port (e.g. COM3) |
 
 **Interactions:**
-* Left-click in the upper half to add a manual blip.
-* Right-click to remove the nearest blip.
 * Left-drag to pan the view.
 * Click the project name (`DRISHTI (दृष्टि)`) to collapse/expand the left panel.
-* Clear Blips removes all blips.
+* Click `Connect to Arduino` / `Switch to Demo Mode` to toggle between serial and simulated data.
+* Click `Sync Servo Beam` (Arduino mode only) to make the UI beam track the physical servo angle.
+
+**Blip lifetime:** Blips auto-expire after 3 seconds (TTL). They glow when the sweep beam passes over them, then fade out and disappear — no manual clear needed.
 
 ---
 

@@ -144,7 +144,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     });
 
     sock.on('serial-status', (status) => {
-      setSerialConnected(!!status.connected, status.port);
+      updateSerialStatus(!!status.connected, status.port);
     });
 
     return () => {
@@ -153,7 +153,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     };
   }, [socket]);
 
-  const setSerialConnected = useCallback((connected, port) => {
+  const updateSerialStatus = useCallback((connected, port) => {
     serialRef.current.connected = connected;
     serialRef.current.portName = port || serialRef.current.portName;
 
@@ -162,39 +162,21 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
       modeRef.current = newMode;
       blipsRef.current = [];
       spawnAccumRef.current = 0;
-      updateModeDisplay(newMode);
       if (onModeChange) onModeChange(newMode);
     }
 
-    updateSerialDisplay(connected);
-  }, []);
-
-  const updateSerialDisplay = useCallback((connected) => {
     setRadarStats((prev) => ({
       ...prev,
+      mode: newMode,
+      badgeText: newMode === 'arduino' ? 'Arduino Mode' : 'Demo Mode',
+      badgeClass: newMode === 'arduino'
+        ? 'mode-badge mode-badge-arduino'
+        : 'mode-badge mode-badge-demo',
       serialInfo: connected ? serialRef.current.portName : '—',
       connStatusText: connected ? 'Arduino: connected' : 'Arduino: disconnected',
       connStatusClass: 'status',
     }));
-  }, []);
-
-  const updateModeDisplay = useCallback((newMode) => {
-    if (newMode === 'arduino') {
-      setRadarStats((prev) => ({
-        ...prev,
-        mode: 'arduino',
-        badgeText: 'Arduino Mode',
-        badgeClass: 'mode-badge mode-badge-arduino',
-      }));
-    } else {
-      setRadarStats((prev) => ({
-        ...prev,
-        mode: 'demo',
-        badgeText: 'Demo Mode',
-        badgeClass: 'mode-badge mode-badge-demo',
-      }));
-    }
-  }, []);
+  }, [onModeChange]);
 
   // --------------------------------------------------------------------------
   // 4. CANVAS SIZE & CAMERA
@@ -420,10 +402,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     paramsRef.current[id] = transform(v);
   }, []);
 
-  const setSerialPort = useCallback((value) => {
-    paramsRef.current.serialPort = value.trim() || DEFAULT_SERIAL_PORT;
-  }, []);
-
   // --------------------------------------------------------------------------
   // 12. BUTTON ACTIONS
   // --------------------------------------------------------------------------
@@ -431,14 +409,14 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     const sock = socket.current;
     if (modeRef.current === 'demo') {
       // Switch to Arduino mode immediately (optimistic UI)
-      setSerialConnected(true, paramsRef.current.serialPort);
+      updateSerialStatus(true, paramsRef.current.serialPort);
       if (sock) {
         sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
       }
       // Safety timeout: if server doesn't respond at all in 10s, revert to demo
       setTimeout(() => {
         if (modeRef.current === 'arduino' && !serialRef.current.connected) {
-          setSerialConnected(false, paramsRef.current.serialPort);
+          updateSerialStatus(false, paramsRef.current.serialPort);
         }
       }, 10000);
     } else {
@@ -454,7 +432,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     if (sock) {
       sock.emit('serial-disconnect');
     }
-    setSerialConnected(false, paramsRef.current.serialPort);
+    updateSerialStatus(false, paramsRef.current.serialPort);
   }, [socket]);
 
   const getSweepSpeed = useCallback(() => paramsRef.current.sweepSpeed, []);
@@ -465,7 +443,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   return {
     radarStats,
     setParam,
-    setSerialPort,
     connectArduino,
     switchToDemo,
     resize,

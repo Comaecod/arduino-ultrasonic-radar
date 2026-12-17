@@ -25,7 +25,7 @@ export default function App() {
   const [syncedToServo, setSyncedToServo] = useState(false);
 
   // --- Socket ---------------------------------------------------------------
-  const { socket, serialConnect, serialDisconnect } = useSocket({
+  const { socket } = useSocket({
     onConnect: () => {},
     onDisconnect: () => {},
   });
@@ -45,14 +45,14 @@ export default function App() {
 
   // --- Connect / Switch to Demo handler -------------------------------------
   const handleConnectClick = useCallback(() => {
-    if (syncedToServo) {
+    if (radarStats.mode === 'arduino') {
       // Currently in Arduino mode — switch to demo
       switchToDemo();
     } else {
       // Currently in demo mode — connect to Arduino
       connectArduino();
     }
-  }, [syncedToServo, connectArduino, switchToDemo]);
+  }, [radarStats.mode, connectArduino, switchToDemo]);
 
   // --- Collapse / expand ----------------------------------------------------
   const toggleCollapse = useCallback(() => {
@@ -74,7 +74,6 @@ export default function App() {
         badgeClass={radarStats.badgeClass}
         connStatusText={radarStats.connStatusText}
         connStatusClass={radarStats.connStatusClass}
-        serialInfo={radarStats.serialInfo}
         onParamChange={setParam}
         onConnect={handleConnectClick}
         onToggleSync={toggleSync}

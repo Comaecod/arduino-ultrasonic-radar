@@ -17,11 +17,11 @@ import { useState } from 'react';
  *   badgeClass    — badge CSS class
  *   connStatusText— connection status text
  *   connStatusClass — connection status CSS class
- *   serialInfo    — serial port display text
  *   onParamChange — (id, value, transform) => param updater from useRadar
  *   onConnect     — connect to Arduino / switch to demo handler
  *   onToggleSync  — () => toggle sync-to-servo state
  *   synced        — boolean, is beam synced to servo
+ *   currentSweepSpeed — function () => current sweep speed in rad/s
  *   panelRef      — ref to the panel div (for collapse toggle)
  *   collapsed     — boolean, is panel collapsed
  *   onToggleCollapse — () => toggle collapsed state
@@ -64,7 +64,6 @@ export default function ControlPanel({
   badgeClass,
   connStatusText,
   connStatusClass,
-  serialInfo,
   onParamChange,
   onConnect,
   onToggleSync,
@@ -86,7 +85,7 @@ export default function ControlPanel({
 
   const isArduino = mode === 'arduino';
 
-  // Slider configuration shared by all rows: id, label, min, max, param name, value transform
+  // Slider configuration: id, label, min, max, param name, value transform
   const allSliderConfigs = [
     { id: 'sweep', label: 'Sweep speed', min: 5, max: 400, param: 'sweepSpeed', transform: (v) => v / 1000 },
     { id: 'beamW', label: 'Beam width (°)', min: 1, max: 60, param: 'beamWidth', transform: (v) => (v * Math.PI) / 180 },
@@ -96,10 +95,9 @@ export default function ControlPanel({
     { id: 'beamHue', label: 'Beam hue', min: 0, max: 360, param: 'beamHue', transform: (v) => v },
   ];
 
-  // Sliders visible in BOTH demo and arduino modes (excluding sweep which is rendered manually above,
-  // and excluding spawn which is demo-only)
+  // Sliders visible in BOTH demo and arduino modes (excluding spawn which is demo-only)
   const sharedSliderConfigs = allSliderConfigs.filter(
-    (cfg) => cfg.id !== 'sweep' && cfg.id !== 'spawn'
+    (cfg) => cfg.id !== 'spawn'
   );
 
   // Sliders visible only in demo mode
@@ -123,25 +121,6 @@ export default function ControlPanel({
           {badgeText}
         </span>
       </h2>
-
-      {/* Sweep speed (always visible, outside demo-controls) */}
-      <div className="row">
-        <label>Sweep speed</label>
-        <input
-          id="sweep"
-          type="range"
-          min="5"
-          max="400"
-          value={sliderValues.sweep}
-          onInput={(e) => {
-            const v = e.target.value;
-            setSliderValue('sweep', v);
-            if (synced) onToggleSync();
-            onParamChange('sweepSpeed', v, (vv) => vv / 1000);
-          }}
-        />
-        <span className="val" id="v-sweep">{sliderValues.sweep}</span>
-      </div>
 
       {/* Shared sliders: visible in both demo and arduino modes */}
       {sharedSliderConfigs.map((cfg) => (

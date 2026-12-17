@@ -24,9 +24,10 @@ Example: `45,27.`
 ## Features
 
 * **Moving-average filter** (configurable window) to smooth HC-SR04 jitter.
-* **Distance sanity clamping** (2 cm … 400 cm) so wild spikes never reach the UI.
+* **Distance sanity clamping** — readings beyond 40 cm or below 2 cm become 0 so they won't plot on the radar.
 * **Configurable constants** at the top (pins, angle range 15–165°, step delay, baud).
 * **Trailing `.` terminator** on every serial line so the Node parser splits readings reliably.
+* **30 ms pulseIn timeout** — prevents the sketch from hanging ~1 second when no echo returns (disconnected sensor).
 
 ## How to upload
 

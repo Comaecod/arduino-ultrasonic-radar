@@ -60,7 +60,6 @@ const int numReadings = 3;
 // HC-SR04 is unreliable outside roughly 2 cm .. 400 cm. Readings outside this
 // window are clamped so the UI does not show wild spikes.
 const int minValidDistance = 2;   // cm
-// const int maxValidDistance = 400; // cm
 
 // ---------------------------------------------------------------------------
 // GLOBALS

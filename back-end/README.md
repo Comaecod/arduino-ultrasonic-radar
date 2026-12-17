@@ -13,12 +13,13 @@ This folder contains the Node.js backend for the Arduino Ultrasonic Radar projec
 
 ```
 back-end/
+├── .env                 # environment variables (RADAR_PORT, RADAR_BAUD, HTTP_PORT)
 ├── backend.js           # Entry point: wires config + server + serial, auto-connects to default port, starts listening, graceful shutdown
-├── config.js            # Environment variables & defaults (ports, baud, UI directory)
+├── config.js            # Environment variables & defaults (loads .env via dotenv)
 ├── server.js            # Express + Socket.IO + HTTP setup, static frontend serving, health-check route
 ├── serial.js            # SerialPort open / read / close; parses "angle,distance." lines; broadcasts via Socket.IO
 ├── socketHandlers.js    # Socket.IO client connections & control events (serial-connect, serial-disconnect)
-├── package.json         # Project metadata + dependencies (express, serialport, socket.io, @serialport/parser-readline)
+├── package.json         # Project metadata + dependencies
 └── README.md            # this file
 ```
 
@@ -26,25 +27,29 @@ back-end/
 
 ```bash
 cd back-end
-npm install
+npm install   # installs express, serialport, socket.io, dotenv, etc.
 node backend.js
 # or: npm start
 ```
 
 By default the server listens on **http://localhost:3000** and tries to open serial port **COM3** at **9600 baud**.
 
-## Environment variables (optional)
+## Environment variables
+
+Create/edit `back-end/.env` to override defaults:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `RADAR_PORT` | `COM3` | Serial port name (e.g. `COM5`, `/dev/ttyACM0`, `/dev/ttyUSB0`) |
-| `RADAR_BAUD` | `9600` | Baud rate for the serial connection |
+| `RADAR_BAUD` | `9600` | Baud rate for the serial connection (must match Arduino sketch) |
 | `HTTP_PORT` | `3000` | Web server port |
 
-Example:
+Example `.env`:
 
 ```bash
-RADAR_PORT=/dev/ttyACM0 RADAR_BAUD=9600 HTTP_PORT=3000 node backend.js
+RADAR_PORT=/dev/ttyACM0
+RADAR_BAUD=9600
+HTTP_PORT=3000
 ```
 
 ## Serial control from the UI
