@@ -420,9 +420,35 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     paramsRef.current[id] = transform(v);
   }, []);
 
+  const setSerialPort = useCallback((value) => {
+    paramsRef.current.serialPort = value.trim() || DEFAULT_SERIAL_PORT;
+  }, []);
+
   // --------------------------------------------------------------------------
   // 12. BUTTON ACTIONS
   // --------------------------------------------------------------------------
+  const connectArduino = useCallback(() => {
+    const sock = socket.current;
+    if (modeRef.current === 'demo') {
+      // Switch to Arduino mode immediately (optimistic UI)
+      setSerialConnected(true, paramsRef.current.serialPort);
+      if (sock) {
+        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
+      }
+      // Safety timeout: if server doesn't respond at all in 10s, revert to demo
+      setTimeout(() => {
+        if (modeRef.current === 'arduino' && !serialRef.current.connected) {
+          setSerialConnected(false, paramsRef.current.serialPort);
+        }
+      }, 10000);
+    } else {
+      // Already in Arduino mode — clicking connect reconnects
+      if (sock) {
+        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
+      }
+    }
+  }, [socket]);
+
   const switchToDemo = useCallback(() => {
     const sock = socket.current;
     if (sock) {
@@ -437,6 +463,8 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   return {
     radarStats,
     setParam,
+    setSerialPort,
+    connectArduino,
     switchToDemo,
     resize,
     get sweepSpeed() {

@@ -34,6 +34,7 @@ export default function App() {
   const {
     radarStats,
     setParam,
+    connectArduino,
     switchToDemo,
     sweepSpeed,
   } = useRadar(canvasRef, socket, syncedToServo, (newMode) => {
@@ -64,6 +65,7 @@ export default function App() {
         connStatusClass={radarStats.connStatusClass}
         serialInfo={radarStats.serialInfo}
         onParamChange={setParam}
+        onConnect={connectArduino}
         onSwitchDemo={switchToDemo}
         onToggleSync={toggleSync}
         synced={syncedToServo}

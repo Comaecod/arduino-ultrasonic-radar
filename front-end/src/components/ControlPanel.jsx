@@ -19,6 +19,7 @@ import { useState } from 'react';
  *   connStatusClass — connection status CSS class
  *   serialInfo    — serial port display text
  *   onParamChange — (id, value, transform) => param updater from useRadar
+ *   onConnect     — connect to Arduino handler
  *   onSwitchDemo  — switch to demo mode handler
  *   onToggleSync  — () => toggle sync-to-servo state
  *   synced        — boolean, is beam synced to servo
@@ -66,6 +67,7 @@ export default function ControlPanel({
   connStatusClass,
   serialInfo,
   onParamChange,
+  onConnect,
   onSwitchDemo,
   onToggleSync,
   synced,
@@ -181,6 +183,9 @@ export default function ControlPanel({
         ))}
       </div>
 
+      <button id="connect" onClick={onConnect} disabled={isArduino}>
+        {isArduino ? 'Connected Arduino' : 'Connect to Arduino'}
+      </button>
       <button
         id="switchToDemo"
         className={isArduino ? '' : 'hidden'}
