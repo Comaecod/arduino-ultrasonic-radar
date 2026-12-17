@@ -30,11 +30,6 @@ import {
 } from '../util/constants';
 
 import {
-  screenToWorld,
-} from '../util/math';
-
-import {
-  createBlip,
   spawnRandomBlip,
   insertSerialBlip,
   updateBlip,
@@ -225,15 +220,11 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     canvas.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
-    canvas.addEventListener('contextmenu', onContextMenu);
-    canvas.addEventListener('click', onCanvasClick);
 
     return () => {
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);
-      canvas.removeEventListener('contextmenu', onContextMenu);
-      canvas.removeEventListener('click', onCanvasClick);
     };
   }, []);
 
@@ -256,14 +247,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     camRef.current.x -= dx;
     camRef.current.y -= dy;
     dragRef.current.lastMouse = { x: e.clientX, y: e.clientY };
-  };
-
-  const onContextMenu = (e) => e.preventDefault();
-
-  const onCanvasClick = (e) => {
-    const w = screenToWorld(e.clientX, e.clientY, sizeRef.current.cx, sizeRef.current.cy, camRef.current.x, camRef.current.y);
-    if (w.y > 0) return;
-    blipsRef.current.push(createBlip(w.x, w.y, { source: 'manual' }));
   };
 
   // --------------------------------------------------------------------------

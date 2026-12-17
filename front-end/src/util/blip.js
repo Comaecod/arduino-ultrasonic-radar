@@ -3,7 +3,7 @@
  *  BLIP LOGIC
  * ============================================================================
  * Pure functions for blip creation, lifetime decay, ping detection,
- * random spawning, serial insertion, and nearest-removal.
+ * random spawning, and serial insertion.
  * ============================================================================
  */
 
@@ -56,25 +56,6 @@ export function insertSerialBlip(deg, distanceCm, W, H, radiusPct) {
   const y = -Math.sin(a) * r;
   if (y > 0 || Math.hypot(x, y) > RADIUS) return null;
   return createBlip(x, y, { source: 'serial', distance: distanceCm });
-}
-
-/**
- * Remove the blip nearest to a world point (right-click). Returns the removed blip.
- */
-export function removeNearest(blips, wx, wy) {
-  if (blips.length === 0) return null;
-  let nearest = null;
-  let dmin = Infinity;
-  for (const b of blips) {
-    const d = Math.hypot(b.x - wx, b.y - wy);
-    if (d < dmin) {
-      dmin = d;
-      nearest = b;
-    }
-  }
-  const idx = blips.indexOf(nearest);
-  if (idx > -1) blips.splice(idx, 1);
-  return nearest;
 }
 
 /**

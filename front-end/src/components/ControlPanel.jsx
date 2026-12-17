@@ -233,7 +233,7 @@ export default function ControlPanel({
       )}
 
       <div className="panel-hint">
-        Click to add blip &bull; Right-click to remove nearest &bull; Drag to pan
+        Drag to pan
       </div>
 
       <div className={`status ${connStatusClass}`} id="connStatus">
