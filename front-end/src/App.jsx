@@ -43,6 +43,17 @@ export default function App() {
     }
   });
 
+  // --- Connect / Switch to Demo handler -------------------------------------
+  const handleConnectClick = useCallback(() => {
+    if (syncedToServo) {
+      // Currently in Arduino mode — switch to demo
+      switchToDemo();
+    } else {
+      // Currently in demo mode — connect to Arduino
+      connectArduino();
+    }
+  }, [syncedToServo, connectArduino, switchToDemo]);
+
   // --- Collapse / expand ----------------------------------------------------
   const toggleCollapse = useCallback(() => {
     setCollapsed((prev) => !prev);
@@ -65,8 +76,7 @@ export default function App() {
         connStatusClass={radarStats.connStatusClass}
         serialInfo={radarStats.serialInfo}
         onParamChange={setParam}
-        onConnect={connectArduino}
-        onSwitchDemo={switchToDemo}
+        onConnect={handleConnectClick}
         onToggleSync={toggleSync}
         synced={syncedToServo}
         currentSweepSpeed={sweepSpeed}
