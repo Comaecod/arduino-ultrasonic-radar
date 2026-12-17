@@ -19,8 +19,6 @@ import { useState } from 'react';
  *   connStatusClass — connection status CSS class
  *   serialInfo    — serial port display text
  *   onParamChange — (id, value, transform) => param updater from useRadar
- *   onSerialPort  — (value) => serial port input updater
- *   onConnect     — connect to Arduino handler
  *   onSwitchDemo  — switch to demo mode handler
  *   onToggleSync  — () => toggle sync-to-servo state
  *   synced        — boolean, is beam synced to servo
@@ -68,8 +66,6 @@ export default function ControlPanel({
   connStatusClass,
   serialInfo,
   onParamChange,
-  onSerialPort,
-  onConnect,
   onSwitchDemo,
   onToggleSync,
   synced,
@@ -78,8 +74,6 @@ export default function ControlPanel({
   collapsed,
   onToggleCollapse,
 }) {
-  const [serialPortValue, setSerialPortValue] = useState('COM3');
-
   // Slider display values (kept in React state so the <span class="val"> updates)
   const [sliderValues, setSliderValues] = useState({
     sweep: '400',
@@ -187,23 +181,6 @@ export default function ControlPanel({
         ))}
       </div>
 
-      <div className={`row arduino-only ${!isArduino ? 'hidden' : ''}`}>
-        <label>Serial port</label>
-        <input
-          id="serialPort"
-          type="text"
-          value={serialPortValue}
-          placeholder="e.g. COM3"
-          onChange={(e) => {
-            setSerialPortValue(e.target.value);
-            onSerialPort(e.target.value);
-          }}
-        />
-      </div>
-
-      <button id="connect" onClick={onConnect} disabled={isArduino}>
-        {isArduino ? 'Connected Arduino' : 'Connect to Arduino'}
-      </button>
       <button
         id="switchToDemo"
         className={isArduino ? '' : 'hidden'}

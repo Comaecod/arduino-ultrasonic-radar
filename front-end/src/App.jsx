@@ -34,8 +34,6 @@ export default function App() {
   const {
     radarStats,
     setParam,
-    setSerialPort,
-    connectArduino,
     switchToDemo,
     sweepSpeed,
   } = useRadar(canvasRef, socket, syncedToServo, (newMode) => {
@@ -54,10 +52,6 @@ export default function App() {
     setSyncedToServo((prev) => !prev);
   }, []);
 
-  // Expose serial emitters to useRadar via closure (already wired inside
-  // useRadar through the socket prop), so button handlers just call
-  // connectArduino / switchToDemo which internally call socket.emit.
-
   return (
     <>
       <canvas id="c" ref={canvasRef} />
@@ -70,8 +64,6 @@ export default function App() {
         connStatusClass={radarStats.connStatusClass}
         serialInfo={radarStats.serialInfo}
         onParamChange={setParam}
-        onSerialPort={setSerialPort}
-        onConnect={connectArduino}
         onSwitchDemo={switchToDemo}
         onToggleSync={toggleSync}
         synced={syncedToServo}

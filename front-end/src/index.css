@@ -101,17 +101,6 @@ input[type="range"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Serial port text input */
-#serialPort {
-  flex: 1;
-  padding: 4px 6px;
-  background: #0a0a14;
-  border: 1px solid #444;
-  color: #ccc;
-  border-radius: 3px;
-  font-size: 12px;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                    */
 /* -------------------------------------------------------------------------- */

@@ -64,8 +64,6 @@ import {
  *   radarStats   — { fps, blipCount, sweepDeg, serialInfo, connStatusText,
  *                    connStatusClass, mode, badgeText, badgeClass }
  *   setParam     — (id, value, transform) => update a user-tunable param
- *   setSerialPort— (value) => update serial port input value
- *   connectArduino — () => optimistic connect + emit serial-connect
  *   switchToDemo — () => disconnect serial + switch to demo mode
  *   resize       — () => recompute canvas size & camera
  */
@@ -422,32 +420,9 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     paramsRef.current[id] = transform(v);
   }, []);
 
-  const setSerialPort = useCallback((value) => {
-    paramsRef.current.serialPort = value.trim() || DEFAULT_SERIAL_PORT;
-  }, []);
-
   // --------------------------------------------------------------------------
   // 12. BUTTON ACTIONS
   // --------------------------------------------------------------------------
-  const connectArduino = useCallback(() => {
-    const sock = socket.current;
-    if (modeRef.current === 'demo') {
-      setSerialConnected(true, paramsRef.current.serialPort);
-      if (sock) {
-        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
-      }
-      setTimeout(() => {
-        if (modeRef.current === 'arduino' && !serialRef.current.connected) {
-          setSerialConnected(false, paramsRef.current.serialPort);
-        }
-      }, 10000);
-    } else {
-      if (sock) {
-        sock.emit('serial-connect', { port: paramsRef.current.serialPort, baud: 9600 });
-      }
-    }
-  }, [socket]);
-
   const switchToDemo = useCallback(() => {
     const sock = socket.current;
     if (sock) {
@@ -462,8 +437,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
   return {
     radarStats,
     setParam,
-    setSerialPort,
-    connectArduino,
     switchToDemo,
     resize,
     get sweepSpeed() {
