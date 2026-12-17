@@ -457,6 +457,8 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     setSerialConnected(false, paramsRef.current.serialPort);
   }, [socket]);
 
+  const getSweepSpeed = useCallback(() => paramsRef.current.sweepSpeed, []);
+
   // --------------------------------------------------------------------------
   // 13. RETURN
   // --------------------------------------------------------------------------
@@ -467,8 +469,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     connectArduino,
     switchToDemo,
     resize,
-    get sweepSpeed() {
-      return paramsRef.current.sweepSpeed;
-    },
+    getSweepSpeed,
   };
 }

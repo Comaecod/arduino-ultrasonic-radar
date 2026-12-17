@@ -191,8 +191,9 @@ export default function ControlPanel({
           onClick={() => {
             onToggleSync();
             if (!synced) {
-              // When enabling sync, update sweep speed slider to match current speed
-              setSliderValue('sweep', Math.round(currentSweepSpeed * 1000));
+              // When enabling sync, set sweep speed slider to max (0.4 rad/s)
+              setSliderValue('sweep', '400');
+              onParamChange('sweepSpeed', '400', (vv) => vv / 1000);
             }
           }}
           style={
