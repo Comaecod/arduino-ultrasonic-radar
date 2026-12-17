@@ -92,8 +92,8 @@ export default function ControlPanel({
   const isArduino = mode === 'arduino';
 
   // Slider configuration: id, label, min, max, param name, value transform
+  // Sweep speed is rendered separately above (always visible, outside demo-controls)
   const sliderConfigs = [
-    { id: 'sweep', label: 'Sweep speed', min: 5, max: 400, param: 'sweepSpeed', transform: (v) => v / 1000 },
     { id: 'beamW', label: 'Beam width (°)', min: 1, max: 60, param: 'beamWidth', transform: (v) => (v * Math.PI) / 180 },
     { id: 'radius', label: 'Radar radius (%)', min: 20, max: 90, param: 'radiusPct', transform: (v) => v },
     { id: 'spawn', label: 'Auto-spawn rate', min: 0, max: 20, param: 'spawnRate', transform: (v) => v },
