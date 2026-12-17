@@ -206,10 +206,6 @@ export default function ControlPanel({
         </button>
       )}
 
-      <div className="panel-hint">
-        Drag to pan
-      </div>
-
       <div className={`status ${connStatusClass}`} id="connStatus">
         {connStatusText}
       </div>
