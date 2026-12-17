@@ -483,5 +483,8 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     connectArduino,
     switchToDemo,
     resize,
+    get sweepSpeed() {
+      return paramsRef.current.sweepSpeed;
+    },
   };
 }

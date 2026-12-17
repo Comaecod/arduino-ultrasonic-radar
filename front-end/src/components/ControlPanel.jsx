@@ -73,6 +73,7 @@ export default function ControlPanel({
   onSwitchDemo,
   onToggleSync,
   synced,
+  currentSweepSpeed,
   panelRef,
   collapsed,
   onToggleCollapse,
@@ -214,7 +215,13 @@ export default function ControlPanel({
       {isArduino && (
         <button
           id="syncServo"
-          onClick={onToggleSync}
+          onClick={() => {
+            onToggleSync();
+            if (!synced) {
+              // When enabling sync, update sweep speed slider to match current speed
+              setSliderValue('sweep', Math.round(currentSweepSpeed * 1000));
+            }
+          }}
           style={
             synced
               ? { background: '#6bff6b', color: '#000', borderColor: '#6bff6b' }

@@ -37,6 +37,7 @@ export default function App() {
     setSerialPort,
     connectArduino,
     switchToDemo,
+    sweepSpeed,
   } = useRadar(canvasRef, socket, syncedToServo, (newMode) => {
     if (newMode === 'demo') {
       setSyncedToServo(false);
@@ -74,6 +75,7 @@ export default function App() {
         onSwitchDemo={switchToDemo}
         onToggleSync={toggleSync}
         synced={syncedToServo}
+        currentSweepSpeed={sweepSpeed}
         panelRef={panelRef}
         collapsed={collapsed}
         onToggleCollapse={toggleCollapse}
