@@ -91,15 +91,24 @@ export default function ControlPanel({
 
   const isArduino = mode === 'arduino';
 
-  // Slider configuration: id, label, min, max, param name, value transform
-  // Sweep speed is rendered separately above (always visible, outside demo-controls)
-  const sliderConfigs = [
+  // Slider configuration shared by all rows: id, label, min, max, param name, value transform
+  const allSliderConfigs = [
+    { id: 'sweep', label: 'Sweep speed', min: 5, max: 400, param: 'sweepSpeed', transform: (v) => v / 1000 },
     { id: 'beamW', label: 'Beam width (°)', min: 1, max: 60, param: 'beamWidth', transform: (v) => (v * Math.PI) / 180 },
     { id: 'radius', label: 'Radar radius (%)', min: 20, max: 90, param: 'radiusPct', transform: (v) => v },
     { id: 'spawn', label: 'Auto-spawn rate', min: 0, max: 20, param: 'spawnRate', transform: (v) => v },
     { id: 'colorH', label: 'Base hue', min: 0, max: 360, param: 'baseHue', transform: (v) => v },
     { id: 'beamHue', label: 'Beam hue', min: 0, max: 360, param: 'beamHue', transform: (v) => v },
   ];
+
+  // Sliders visible in BOTH demo and arduino modes (excluding sweep which is rendered manually above,
+  // and excluding spawn which is demo-only)
+  const sharedSliderConfigs = allSliderConfigs.filter(
+    (cfg) => cfg.id !== 'sweep' && cfg.id !== 'spawn'
+  );
+
+  // Sliders visible only in demo mode
+  const demoOnlySliderConfigs = allSliderConfigs.filter((cfg) => cfg.id === 'spawn');
 
   const setSliderValue = (id, v) => {
     setSliderValues((prev) => ({ ...prev, [id]: v }));
@@ -139,8 +148,27 @@ export default function ControlPanel({
         <span className="val" id="v-sweep">{sliderValues.sweep}</span>
       </div>
 
+      {/* Shared sliders: visible in both demo and arduino modes */}
+      {sharedSliderConfigs.map((cfg) => (
+        <SliderRow
+          key={cfg.id}
+          id={cfg.id}
+          label={cfg.label}
+          min={cfg.min}
+          max={cfg.max}
+          value={sliderValues[cfg.id]}
+          setValue={(v) => setSliderValue(cfg.id, v)}
+          param={cfg.param}
+          transform={cfg.transform}
+          onToggleSync={onToggleSync}
+          synced={synced}
+          onParamChange={onParamChange}
+        />
+      ))}
+
+      {/* Demo-only sliders: hidden in arduino mode via CSS */}
       <div className="demo-controls">
-        {sliderConfigs.map((cfg) => (
+        {demoOnlySliderConfigs.map((cfg) => (
           <SliderRow
             key={cfg.id}
             id={cfg.id}
