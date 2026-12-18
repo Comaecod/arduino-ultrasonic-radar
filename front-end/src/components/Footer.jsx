@@ -7,7 +7,7 @@
 export default function Footer() {
   return (
     <footer id="footer">
-      Made By: Vishwa Ruthvik and Sriman Santosh of Class 9B - SKKSV - ABHA
+      Made By: Vishwa Ruthvik and Sriman Santosh of Class 9A - SKKSV - ABHA
       (Science Fair) - 2026
     </footer>
   );

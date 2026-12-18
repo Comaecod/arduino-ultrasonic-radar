@@ -5,3 +5,7 @@ package-lock.json
 
 # Vite dev cache
 front-end/.vite/
+
+# Arduino scratch files
+arduino/dustbinino
+arduino/radarino
