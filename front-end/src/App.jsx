@@ -37,6 +37,7 @@ export default function App() {
     connectArduino,
     switchToDemo,
     getSweepSpeed,
+    toggleSound,
   } = useRadar(canvasRef, socket, syncedToServo, (newMode) => {
     if (newMode === 'demo') {
       setSyncedToServo(false);
@@ -77,6 +78,7 @@ export default function App() {
         onParamChange={setParam}
         onConnect={handleConnectClick}
         onToggleSync={toggleSync}
+        onToggleSound={toggleSound}
         synced={syncedToServo}
         currentSweepSpeed={getSweepSpeed}
         panelRef={panelRef}

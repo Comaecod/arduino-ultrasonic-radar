@@ -20,6 +20,7 @@ import { useState } from 'react';
  *   onParamChange — (id, value, transform) => param updater from useRadar
  *   onConnect     — connect to Arduino / switch to demo handler
  *   onToggleSync  — () => toggle sync-to-servo state
+ *   onToggleSound — () => toggle blip sound on/off
  *   synced        — boolean, is beam synced to servo
  *   currentSweepSpeed — function () => current sweep speed in rad/s
  *   panelRef      — ref to the panel div (for collapse toggle)
@@ -67,6 +68,7 @@ export default function ControlPanel({
   onParamChange,
   onConnect,
   onToggleSync,
+  onToggleSound,
   synced,
   currentSweepSpeed,
   panelRef,
@@ -82,6 +84,8 @@ export default function ControlPanel({
     colorH: '180',
     beamHue: '120',
   });
+
+  const [soundEnabled, setSoundEnabled] = useState(true);
 
   const isArduino = mode === 'arduino';
 
@@ -184,6 +188,21 @@ export default function ControlPanel({
           {synced ? 'Synced to Servo' : 'Sync Servo Beam'}
         </button>
       )}
+
+      <button
+        id="soundToggle"
+        onClick={() => {
+          onToggleSound();
+          setSoundEnabled((prev) => !prev);
+        }}
+        style={
+          soundEnabled
+            ? { background: '#6bff6b', color: '#000', borderColor: '#6bff6b' }
+            : undefined
+        }
+      >
+        {soundEnabled ? 'Sound: On' : 'Sound: Off'}
+      </button>
 
       <div className={`status ${connStatusClass}`} id="connStatus">
         {connStatusText}

@@ -71,14 +71,18 @@ Open **http://localhost:5173** in your browser.
 | Auto-spawn rate | Simulated blips per second (demo mode) |
 | Base hue | Grid / inactive blip colour (HSL hue) |
 | Beam hue | Sweep beam / active blip colour |
+| Sound on/off | Toggle blip audio feedback on/off |
 
 **Interactions:**
 * Left-drag to pan the view.
 * Click the project name (`DRISHTI (दृष्टि)`) to collapse/expand the left panel.
 * Click `Connect to Arduino` / `Switch to Demo Mode` to toggle between serial and simulated data.
 * Click `Sync Servo Beam` (Arduino mode only) to make the UI beam track the physical servo angle.
+* Click `Sound: On / Sound: Off` to toggle blip audio feedback.
 
 **Blip lifetime:** Blips auto-expire after 3 seconds (TTL). They glow when the sweep beam passes over them, then fade out and disappear — no manual clear needed.
+
+**Blip audio:** Each blip produces a tone whose pitch maps to distance — closer objects produce sharper (higher-pitched) tones, further objects produce blunter (lower-pitched) tones. Volume and frequency ranges can be tuned in `front-end/src/util/audio.js`.
 
 ## Demo mode
 

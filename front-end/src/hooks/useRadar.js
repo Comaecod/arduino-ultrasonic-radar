@@ -36,6 +36,10 @@ import {
 } from '../util/blip';
 
 import {
+  playBlip,
+} from '../util/audio';
+
+import {
   drawScanlines,
   drawGridRings,
   drawRadialLines,
@@ -118,6 +122,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     baseHue: DEFAULT_BASE_HUE,
     beamHue: DEFAULT_BEAM_HUE,
     serialPort: DEFAULT_SERIAL_PORT,
+    soundEnabled: true,
   });
 
   // Latest angle reported by the Arduino servo (radians). Used when synced.
@@ -139,7 +144,10 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
       if (!data || typeof data.angle !== 'number') return;
       const { W, H } = sizeRef.current;
       const b = insertSerialBlip(data.angle, data.distance, W, H, paramsRef.current.radiusPct);
-      if (b) blipsRef.current.push(b);
+      if (b) {
+        blipsRef.current.push(b);
+        if (paramsRef.current.soundEnabled) playBlip(data.distance);
+      }
       servoAngleRef.current = (data.angle * Math.PI) / 180;
     });
 
@@ -265,6 +273,7 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
       while (spawnAccumRef.current >= 1) {
         blipsRef.current.push(spawnRandomBlip(W, H, angleStart, angleEnd, paramsRef.current.radiusPct));
         spawnAccumRef.current -= 1;
+        if (paramsRef.current.soundEnabled) playBlip(Math.random() * 40);
       }
     }
 
@@ -437,6 +446,10 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
 
   const getSweepSpeed = useCallback(() => paramsRef.current.sweepSpeed, []);
 
+  const toggleSound = useCallback(() => {
+    paramsRef.current.soundEnabled = !paramsRef.current.soundEnabled;
+  }, []);
+
   // --------------------------------------------------------------------------
   // 13. RETURN
   // --------------------------------------------------------------------------
@@ -447,5 +460,6 @@ export function useRadar(canvasRef, socket, syncedToServo = false, onModeChange)
     switchToDemo,
     resize,
     getSweepSpeed,
+    toggleSound,
   };
 }
